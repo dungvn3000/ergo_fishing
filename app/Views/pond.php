@@ -55,12 +55,16 @@
     <!-- the catch: congratulations on a fish, comfort on a boot; one at a time, the next waits until this one closes -->
     <dialog x-ref="catch" class="catch" :class="banner?.win ? 'catch-win' : 'catch-lose'" aria-labelledby="catch-t"
         @close="banner?.done?.()" @click.self="$refs.catch.close()">
+        <button type="button" class="px-btn px-btn-sm catch-x" @click="$refs.catch.close()" aria-label="Close" autofocus><?= icon('x', 'w-4 h-4') ?></button>
         <img :src="banner?.img" alt="" class="banner-img" @load="$el.style.width = $el.naturalWidth * 3 + 'px'">
         <h2 id="catch-t" class="banner-t" x-text="banner?.title"></h2>
         <p class="catch-fish" x-text="banner?.fish"></p>
         <p class="catch-msg" x-text="banner?.msg"></p>
         <p class="banner-s" x-text="banner?.sub"></p>
-        <button type="button" class="px-btn px-btn-go mt-4" @click="$refs.catch.close()" autofocus>FISH AGAIN</button>
+        <p role="alert" class="rod-err mt-3" x-show="banner && error" x-text="error"></p>
+        <!-- the server claims by itself; this sends the claim now through the wallet's node (no signature needed) -->
+        <button type="button" class="px-btn px-btn-go mt-4" x-show="banner?.win && canClaim(lineOf(banner.castBox))" :disabled="busy"
+            @click="await claim(lineOf(banner.castBox)); if (!error) $refs.catch.close()">CLAIM NOW</button>
     </dialog>
 
     <div role="alert" class="win win-red flex items-center justify-between gap-3" x-show="error">
@@ -263,6 +267,7 @@ Alpine.data('pond', () => ({
         if (open.length || (this.mine.waiting ?? []).length || Date.now() - this.castAt < 120000) return 'wait';
         return 'rest';
     },
+    lineOf(castBox) { return (this.mine.lines ?? []).find((l) => l.castBox === castBox) ?? {}; }, // the latest copy: claimPending moves
     canTakeAll(l) { return !l.revealTx && !l.ending && (this.mine.height ?? 0) > l.castEnd + (this.s.rules?.revealWindow ?? 30); },
 
     // a result seen for the first time: the bobber bites and the catch comes up, one after another
@@ -274,7 +279,7 @@ Alpine.data('pond', () => ({
             const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
             await new Promise((done) => {
                 this.banner = m ? {
-                    win: true, img: portrait(f), title: 'CONGRATS!', fish: `${KINDS[f].name} on the hook!`, msg: pick(CHEERS[f]),
+                    win: true, castBox: l.castBox, img: portrait(f), title: 'CONGRATS!', fish: `${KINDS[f].name} on the hook!`, msg: pick(CHEERS[f]),
                     sub: `+${this.fmt(this.net(m) / 1e9)} ERG to your wallet (after a ${this.fmt((this.s.rules?.claimFee ?? 1100000) / 1e9)} fee)`, done,
                 } : {
                     win: false, img: portrait(f), title: 'SO CLOSE...', fish: 'Just an old boot', msg: pick(COMFORTS),

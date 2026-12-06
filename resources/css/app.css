@@ -85,6 +85,7 @@ body.game::after { background: repeating-linear-gradient(to bottom, transparent 
 .hud-s { font-size: 1rem; color: #c2c3c7; }
 .catch { margin: auto; text-align: center; background: #1d2b53; color: #fff1e8; border: 4px solid #ffec27; outline: 4px solid #000;
   box-shadow: 8px 8px 0 4px #000; padding: 1.2rem 1.6rem 1.4rem; width: min(26rem, 90vw); }
+.catch-x { position: absolute; top: .6rem; right: .6rem; }
 .catch::backdrop { background: rgb(0 0 0 / .6); }
 /* the rod dialog: the catch dialog's frame, wider, left-aligned; opened from a button on the scene */
 .rod { width: min(42rem, 94vw); text-align: left; border-color: #fff1e8; }
