@@ -46,6 +46,9 @@
             <div class="hud-v"><span x-text="ergShort(s.pond?.room)"></span> ERG</div>
             <div class="hud-s"><span x-text="s.pond?.lines ?? 0"></span> lines fishing</div>
         </div>
+        <!-- opens the rod dialog; while a line is out it just says so -->
+        <button type="button" class="px-btn stage-cta" @click="$refs.rod.showModal()" :disabled="!!address && stage() !== 'rest'"
+            x-text="!address ? 'CONNECT WALLET' : stage() === 'rest' ? 'CAST A LINE' : 'FISHING…'"></button>
     </section>
 
     <!-- the catch: congratulations on a fish, comfort on a boot; one at a time, the next waits until this one closes -->
@@ -64,10 +67,13 @@
         <button class="px-btn px-btn-sm" @click="error = ''" aria-label="Close"><?= icon('x', 'w-4 h-4') ?></button>
     </div>
 
-    <div class="grid gap-5 md:grid-cols-5">
-        <!-- rod: wallet + bait -->
-        <section class="win md:col-span-3">
-            <h2 class="win-title">YOUR ROD</h2>
+    <!-- rod: wallet + bait, in a dialog opened from the scene; closes itself once the bait is sent -->
+    <dialog x-ref="rod" class="catch rod" aria-labelledby="rod-t" @click.self="$refs.rod.close()">
+            <div class="flex items-center justify-between mb-3">
+                <h2 id="rod-t" class="rod-t">YOUR ROD</h2>
+                <button type="button" class="px-btn px-btn-sm" @click="$refs.rod.close()" aria-label="Close"><?= icon('x', 'w-4 h-4') ?></button>
+            </div>
+            <p role="alert" class="rod-err" x-show="error" x-text="error"></p>
             <template x-if="!address">
                 <div class="space-y-4">
                     <p>Connect your Nautilus wallet to fish. Your bait stays in a box of your own until the house matches it; cancel any time.</p>
@@ -99,10 +105,10 @@
                     <p class="text-sm opacity-70">Each cast's salt is kept in this browser and only sent to the server once the line is in a block. Do not clear the browser's data while a fish is unclaimed.</p>
                 </form>
             </template>
-        </section>
+    </dialog>
 
         <!-- fish guide -->
-        <section class="win md:col-span-2">
+        <section class="win">
             <h2 class="win-title">FISH TABLE</h2>
             <div class="overflow-x-auto"><table class="w-full guide">
                 <thead><tr><th></th><th class="text-left">Fish</th><th class="text-right pl-2">Prize</th>
@@ -120,7 +126,6 @@
             </table></div>
             <p class="text-sm opacity-70 mt-3">One column per bait: the odds of each fish (—: that bait cannot catch it). Each fish's prize (ERG) is fixed, whatever the bait; no fish means an old boot. RTP 96.5% for every bait. Result = hash(house secret ++ your salt), computed and paid by the contract. If the house does not reveal in time, you take the whole line (the prize of the biggest fish that bait can catch). <a class="link" href="<?= site_url('rules') ?>">Full rules</a></p>
         </section>
-    </div>
 
     <!-- catch basket -->
     <section class="win" x-show="address">
@@ -339,6 +344,7 @@ Alpine.data('pond', () => ({
             store.set('salts', { ...this.salts(), [saltHashOf(salt)]: salt });
             const unsigned = baitTx({ height: await ergo.get_current_height(), utxos: await ergo.get_utxos(), changeAddress: this.address, baitAddress: this.s.contracts.bait.address, bait, salt });
             await ergo.submit_tx(await ergo.sign_tx(plain(unsigned)));
+            this.$refs.rod.close(); // watch the bobber fly
             this.castAt = Date.now();
             this.sound('toss');
             this.scene.mode('wait');
