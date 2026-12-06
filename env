@@ -89,6 +89,8 @@
 # email.fromEmail = you@example.com
 # email.fromName = ErgoFishing
 # FISHING_PING_URL = https://hc-ping.com/<uuid>   # GET after every clean run: an uptime monitor mails you when the pings stop (cron or server dead)
+# FISHING_PROXIES = cloudflare        # behind Cloudflare; or a comma list of your proxies' IPs/CIDRs (X-Forwarded-For), e.g. 127.0.0.1. Unset = no proxy
+# FISHING_STATE_CACHE = 10            # seconds /api/state is cached (the same for every page); 0 = off
 # NODE_BIN = /usr/bin/node   # absolute path when cron's PATH or the web user cannot find node
 # cron, as the web server's user (crontab -u www-data -e), never root: * * * * * cd /var/www/ergo_fishing && php spark fishing:run >> writable/logs/fishing-run.log 2>&1
 

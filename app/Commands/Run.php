@@ -71,10 +71,13 @@ class Run extends BaseCommand
             $state = json_decode((string) @file_get_contents($file), true) ?: [];
             $state['fails'] = $this->failed ? ($state['fails'] ?? 0) + 1 : 0;
             if (Notifier::enabled()) {
-                // lines past LATE with their Cast in a block (a match tx that never landed is not a line to reveal)
+                // lines past LATE whose Cast box is in a block and still unspent: not revealed, whatever revealTx says (it is
+                // written before sending); a match tx that never landed is not a line to reveal
                 $late = $h === null ? [] : array_filter(
-                    F::query('SELECT castBox, castEnd FROM casts WHERE ending IS NULL AND revealTx IS NULL AND castEnd + ? < ?', [self::LATE, $h]),
-                    fn ($r) => F::confirmed($r['castBox']),
+                    // bare column comparisons: PDO binds strings, which SQLite only turns into numbers against a column
+                    F::query('SELECT castBox, castEnd FROM casts WHERE ending IS NULL AND castEnd < ? AND castEnd >= ?',
+                        [$h - self::LATE, $h - F::REVEAL_WINDOW - 10]), // only around the deadline: one node request per line
+                    fn ($r) => ($box = F::node('/blockchain/box/byId/' . $r['castBox'])) && empty($box['spentTransactionId']),
                 );
                 $now = time();
                 if (Notifier::due($state, 'late', (bool) $late, $now)) {
@@ -157,13 +160,16 @@ class Run extends BaseCommand
                 'changeAddress' => F::address(F::GAME),
                 'fee'           => (string) F::FEE,
             ], true, [F::TREASURY, F::GAME]);
-            $id = F::submit($tx['signed']);
+            // recorded before sending: reveal only touches Cast boxes found here, so a line sent but not recorded (a submit that
+            // times out and still lands, a write that fails after) would never be revealed and its player would take it whole.
+            // A tx that really failed leaves its baits unspent: reconcile sees it dropped and deletes these rows.
             $now = date('c');
             foreach ($picked as $i => $p) {
                 F::exec('INSERT OR IGNORE INTO casts (castBox, baitBox, player, bait, saltHash, secret, commitment, castEnd, matchTx, createdAt, updatedAt) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-                    [$tx['outputBoxIds'][$i], $p['box']['boxId'], F::p2pk($p['pk']), $p['bait'], $p['saltHash'], $p['secret'], $p['commitment'], $castEnd, $id, $now, $now]);
-                $used[$p['box']['boxId']] = true;
+                    [$tx['outputBoxIds'][$i], $p['box']['boxId'], F::p2pk($p['pk']), $p['bait'], $p['saltHash'], $p['secret'], $p['commitment'], $castEnd, $tx['txId'], $now, $now]);
             }
+            $id = F::submit($tx['signed']);
+            foreach ($picked as $p) $used[$p['box']['boxId']] = true;
             foreach ($pay as $f) $used[$f['boxId']] = true;
             CLI::write(sprintf('match: %d baits, castEnd %d, tx %s', count($picked), $castEnd, $id));
         }
@@ -198,10 +204,12 @@ class Run extends BaseCommand
                 'changeAddress' => F::address(F::GAME),
                 'fee'           => (string) F::FEE,
             ], true, str_contains($fund['ergoTree'], F::housePk()) ? F::GAME : F::TREASURY); // one key: Fleet's multi-key prover refuses the keyless Cast inputs
-            $id = F::submit($tx['signed']);
+            // recorded before sending: settle only touches Revealed boxes found here, and a submit that times out may still
+            // land. A tx that really failed leaves its Cast box unspent: the next run reveals it again and overwrites these.
             foreach ($chunk as $i => [$b]) {
-                F::exec('UPDATE casts SET revealTx = ?, revealedBox = ?, updatedAt = ? WHERE castBox = ?', [$id, $tx['outputBoxIds'][$i], date('c'), $b['boxId']]);
+                F::exec('UPDATE casts SET revealTx = ?, revealedBox = ?, updatedAt = ? WHERE castBox = ?', [$tx['txId'], $tx['outputBoxIds'][$i], date('c'), $b['boxId']]);
             }
+            $id = F::submit($tx['signed']);
             CLI::write(sprintf('reveal: %d lines, tx %s', count($chunk), $id));
         }
     }

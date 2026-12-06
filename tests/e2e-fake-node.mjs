@@ -54,7 +54,7 @@ const tmp = mkdtempSync(`${tmpdir()}/fishing-e2e-`);
 process.on("exit", () => rmSync(tmp, { recursive: true, force: true }));
 const dbFile = `${tmp}/fishing.sqlite`;
 const appEnv = { ...process.env, CI_ENVIRONMENT: "development", ERGO_CLI: cli, ERGO_NETWORK: "mainnet", ERGO_NODE_URL: node.url,
-  HOUSE_MNEMONIC: house.mnemonic, FISHING_MAX_BAIT: String(ERG / 2), FISHING_DB: dbFile, THROTTLE_API_PER_MIN: "0",
+  HOUSE_MNEMONIC: house.mnemonic, FISHING_MAX_BAIT: String(ERG / 2), FISHING_DB: dbFile, THROTTLE_API_PER_MIN: "0", FISHING_STATE_CACHE: "0",
   NOTIFY_EMAIL: "ops@example.test", NOTIFY_OUTBOX: `${tmp}/outbox.txt` };
 const spark = (...args) => new Promise((ok) => execFile("php", ["-d", "variables_order=EGPCS", "spark", ...args], { cwd: app, env: appEnv }, (e, out, err) => ok({ code: e?.code ?? 0, out: out + err })));
 const run = async () => { const r = await spark("fishing:run"); process.stdout.write(r.out.replace(/^/gm, "  | ")); return r; };
@@ -213,6 +213,19 @@ assert.equal(ends[saltHashOf(silent)], "expired");
 assert.equal(ends[saltHashOf(salt2)], "timeout");
 assert.equal((await api("state")).pond.lines, 0, "no line left in the water");
 
+// ---- a match recorded but never sent (rows go in before the submit): reconcile drops the rows, the bait is matched again
+const salt3 = newSalt();
+await place(salt3);
+const bait3 = (await api("casts?address=" + player)).waiting.find((w) => w.saltHash === saltHashOf(salt3)).boxId;
+const ghost = "ab".repeat(32), w = new DatabaseSync(dbFile);
+w.prepare(`INSERT INTO casts (castBox, baitBox, player, bait, saltHash, secret, commitment, castEnd, matchTx, createdAt, updatedAt)
+  VALUES (?, ?, ?, ?, ?, '00', '00', ?, ?, 'now', 'now')`).run(ghost, bait3, player, bait, saltHashOf(salt3), node.height, "cd".repeat(32));
+w.close();
+r = await run();
+assert.match(r.out, /match: 1 baits/);
+assert.equal(db().prepare("SELECT COUNT(*) n FROM casts WHERE castBox = ?").get(ghost).n, 0, "the unsent match's row is gone");
+assert.equal(db().prepare("SELECT COUNT(*) n FROM casts WHERE baitBox = ?").get(bait3).n, 1, "the bait got its real line");
+
 node.close();
-console.log("e2e ok: match, salt rules, cancel, reveal at castEnd, claim, self-claim, fake box, sweep, take-all, late-reveal mail, expiry");
+console.log("e2e ok: match, salt rules, cancel, reveal at castEnd, claim, self-claim, fake box, sweep, take-all, late-reveal mail, expiry, unsent match");
 process.exit(0);

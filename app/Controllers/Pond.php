@@ -65,23 +65,30 @@ class Pond extends BaseController
     public function state(): ResponseInterface
     {
         return $this->api(function () {
-            $c = F::contracts();
-            return [
-                'network'  => F::network(),
-                'height'   => F::height(),
-                'pond'     => [
-                    // the house share still free for new lines (each takes its top prize - bait); 0 = baits wait for funds
-                    'room'  => max(0, F::houseBalance() - F::FEE - F::MIN_BOX),
-                    'lines' => (int) F::query('SELECT COUNT(*) n FROM casts WHERE ending IS NULL')[0]['n'],
-                ],
-                'rules'    => [
-                    'baits' => F::baits(), 'unit' => F::UNIT, 'claimFee' => F::CLAIM_FEE, 'castBlocks' => F::CAST_BLOCKS,
-                    'revealWindow' => F::REVEAL_WINDOW, 'claimWindow' => F::CLAIM_WINDOW,
-                ],
-                'contracts' => array_map(fn ($x) => ['address' => $x['address'], 'ergoTree' => $x['ergoTree']], $c),
-                'house'     => F::address(F::GAME), // housePk's address: where a self-claim sends the house's share
-            ];
+            // the same for everyone and polled by every open page: a few seconds old is fine, and spares the node
+            $ttl = (int) env('FISHING_STATE_CACHE', 10);
+            return $ttl > 0 ? cache()->remember('fishing_state', $ttl, fn () => $this->freshState()) : $this->freshState();
         });
+    }
+
+    private function freshState(): array
+    {
+        $c = F::contracts();
+        return [
+            'network'  => F::network(),
+            'height'   => F::height(),
+            'pond'     => [
+                // the house share still free for new lines (each takes its top prize - bait); 0 = baits wait for funds
+                'room'  => max(0, F::houseBalance() - F::FEE - F::MIN_BOX),
+                'lines' => (int) F::query('SELECT COUNT(*) n FROM casts WHERE ending IS NULL')[0]['n'],
+            ],
+            'rules'    => [
+                'baits' => F::baits(), 'unit' => F::UNIT, 'claimFee' => F::CLAIM_FEE, 'castBlocks' => F::CAST_BLOCKS,
+                'revealWindow' => F::REVEAL_WINDOW, 'claimWindow' => F::CLAIM_WINDOW,
+            ],
+            'contracts' => array_map(fn ($x) => ['address' => $x['address'], 'ergoTree' => $x['ergoTree']], $c),
+            'house'     => F::address(F::GAME), // housePk's address: where a self-claim sends the house's share
+        ];
     }
 
     /**
