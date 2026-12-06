@@ -9,6 +9,7 @@ The contract computes the result from `hash(the line's own secret ++ the player'
 
 - `contracts/*.es`: Bait, Cast, Revealed. `contracts.mjs` compiles them; `npm test` runs every path (honest and cheating) with sigmastate on a mock chain.
 - `app/Commands/Run.php`: `php spark fishing:run`, cron every minute (reveal, settle, match, reconcile: reveal comes first because it has a deadline and needs a house box to pay the fee).
+- `app/Commands/Split.php`: `php spark fishing:split [--size <ERG>] [--max-boxes <n>] [--if-below <n>] [--dry-run]`, splits the house wallet into equal boxes (default: one line of the biggest bait + fee, at least 1 ERG) in one tx, so a match does not lock all the funds until its change confirms; cron it with `--if-below`.
 - `app/Commands/Send.php`: `php spark fishing:send <address> <ERG> | --keep <ERG> [--dry-run] [--yes]`, withdraws ERG from the house wallet (game + treasury), asks before sending.
 - `app/Controllers/Pond.php` + `app/Views/pond.php` + `public/js/fishing-tx.js`: the page and API (`/api/state`, `/api/casts`, `/api/salt`, `/api/box/<id>`). One line at a time; the basket shows 3 steps and tx links; the angler on the pond scene (`public/js/scene.js`) follows the player's state.
 - Pages `/rules` (rules, contract source), `/about` (learning ErgoScript, projects by the same author), `/sitemap.xml`. Every page shares
@@ -29,6 +30,7 @@ created owner-only (0600) and the cache files belong to whoever writes them firs
 chown -R www-data:www-data /var/www/ergo_fishing/writable
 crontab -u www-data -e
 * * * * * cd /var/www/ergo_fishing && php spark fishing:run >> writable/logs/fishing-run.log 2>&1
+*/10 * * * * cd /var/www/ergo_fishing && php spark fishing:split --if-below 5 >> writable/logs/split.log 2>&1
 ```
 Run `php spark fishing:send` as that user too (`sudo -u www-data php spark fishing:send ...`).
 That user must be able to run Node (the wallet CLI): with Node under root's nvm or outside cron's short PATH, set

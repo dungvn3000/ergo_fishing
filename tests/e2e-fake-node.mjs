@@ -231,6 +231,15 @@ assert.match(r.out, /match: 1 baits/);
 assert.equal(db().prepare("SELECT COUNT(*) n FROM casts WHERE castBox = ?").get(ghost).n, 0, "the unsent match's row is gone");
 assert.equal(db().prepare("SELECT COUNT(*) n FROM casts WHERE baitBox = ?").get(bait3).n, 1, "the bait got its real line");
 
+// ---- fishing:split: the house funds as equal boxes in the game account, so one match does not lock them all
+assert.notEqual((await spark("fishing:split", "--size", "0.5")).code, 0, "boxes under DUST would be merged by the next match");
+r = await spark("fishing:split", "--size", "2", "--max-boxes", "5");
+assert.match(r.out, /Split into 5 boxes of 2 ERG/, r.out);
+node.mine();
+assert.equal((await unspent(game)).filter((b) => Number(b.value) === 2 * ERG).length, 5);
+assert.equal((await unspent(treasury)).length, 0, "treasury boxes went in too");
+assert.match((await spark("fishing:split", "--size", "2", "--if-below", "5")).out, /\d+ boxes hold 2 ERG \(>= 5\): nothing to do/);
+
 node.close();
-console.log("e2e ok: match, salt rules, cancel, reveal at castEnd, claim, self-claim, fake box, sweep, take-all, late-reveal mail, expiry, unsent match, unlanded reveal");
+console.log("e2e ok: match, salt rules, cancel, reveal at castEnd, claim, self-claim, fake box, sweep, take-all, late-reveal mail, expiry, unsent match, unlanded reveal, split");
 process.exit(0);
