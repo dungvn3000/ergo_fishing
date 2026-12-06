@@ -49,7 +49,7 @@
         </div>
         <!-- opens the rod dialog; while a line is out it just says so -->
         <button type="button" class="px-btn px-btn-go stage-cta" :class="address && stage() !== 'rest' && 'stage-cta-top'" @click="$refs.rod.showModal()" :disabled="!!address && stage() !== 'rest'"
-            x-text="!address ? 'CONNECT WALLET' : stage() === 'rest' ? 'CAST A LINE' : 'FISHING…'"></button>
+            x-text="!address ? 'CONNECT WALLET' : stage() === 'rest' ? 'CAST A LINE' : 'FISHING…' + waitText()"></button>
     </section>
 
     <!-- the catch: congratulations on a fish, comfort on a boot; one at a time, the next waits until this one closes -->
@@ -142,7 +142,7 @@
             <template x-for="w in mine.waiting || []" :key="w.boxId">
                 <li class="row">
                     <span class="row-ic"><span class="bob"></span></span>
-                    <span class="flex-1"><b x-text="baitName(w.bait)"></b> · <span x-text="w.confirmed ? 'bait in a block, waiting for the house to match (1/3)' : 'bait waiting for a block (1/3)'"></span> <span class="blink">▮</span>
+                    <span class="flex-1"><b x-text="baitName(w.bait)"></b> · <span x-text="w.confirmed ? 'bait in a block, waiting for the house to match (2/4)' : 'bait waiting for a block (1/4)'"></span> <span class="blink">▮</span>
                         <a class="link ml-1" :href="tx(w.box.transactionId)" target="_blank" rel="noopener">bait</a></span>
                     <button class="px-btn px-btn-sm" @click="spend(w.box)" :disabled="busy">CANCEL</button>
                 </li>
@@ -250,7 +250,7 @@ Alpine.data('pond', () => ({
         if (l.revealTx && m !== null) return m ? `${name}! on its way to your wallet` : 'a miss: you reeled in an old boot';
         if (l.revealTx) return 'revealed, waiting for the salt';
         if (h > l.castEnd + (this.s.rules?.revealWindow ?? 30)) return 'the house did not reveal in time: you can take the whole box';
-        return l.castConfirmed ? 'a fish is nibbling, revealing soon (3/3)' : 'matched, waiting for the line to reach a block (2/3)';
+        return l.castConfirmed ? 'a fish is nibbling, revealing soon (4/4)' : 'matched, waiting for the line to reach a block (3/4)';
     },
     // a win the server has not paid yet: the player can claim it with the salt kept in this browser, no server needed
     canClaim(l) {
@@ -266,6 +266,14 @@ Alpine.data('pond', () => ({
         if (open.some((l) => l.castConfirmed && !l.revealTx)) return 'nibble';
         if (open.length || (this.mine.waiting ?? []).length || Date.now() - this.castAt < 120000) return 'wait';
         return 'rest';
+    },
+    // the step, as in the basket: 1/4 bait waiting for a block, 2/4 bait waiting for the match, 3/4 matched, 4/4 line in a block
+    waitText() {
+        const h = Math.max(this.mine.height ?? 0, this.s.height ?? 0), win = this.s.rules?.revealWindow ?? 30;
+        const line = (this.mine.lines ?? []).find((l) => !l.ending && !l.revealTx && h <= l.castEnd + win);
+        const w = (this.mine.waiting ?? [])[0];
+        const step = line ? (line.castConfirmed ? 4 : 3) : w ? (w.confirmed ? 2 : 1) : 0;
+        return step ? ` (${step}/4)` : '';
     },
     lineOf(castBox) { return (this.mine.lines ?? []).find((l) => l.castBox === castBox) ?? {}; }, // the latest copy: claimPending moves
     canTakeAll(l) { return !l.revealTx && !l.ending && (this.mine.height ?? 0) > l.castEnd + (this.s.rules?.revealWindow ?? 30); },
