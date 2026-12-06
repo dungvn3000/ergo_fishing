@@ -95,12 +95,11 @@ $erg = static fn (int $n) => rtrim(rtrim(number_format($n / 1e9, 4, '.', ''), '0
     <section class="win" id="contract">
         <h2 class="win-title">CONTRACTS</h2>
         <p>The full ErgoScript source of the 3 contracts, exactly as the server uses them. To check them yourself: compile the source with the
-            constants below (for example with <code>@fleet-sdk/compiler</code>); the address you get must match the address below.
+            constants below (for example with <code>@fleet-sdk/compiler</code>); the address you get must match the one the explorer link opens.
             Then look the address up on an explorer: your bait sits at the Bait address, lines at Cast, results at Revealed.</p>
         <?php foreach ($contracts as $name => $c): ?>
         <details class="contract">
             <summary><b><?= esc(ucfirst($name)) ?></b> · view source</summary>
-            <p class="mt-2">Address: <code class="break-all text-sm"><?= esc($c['address']) ?></code></p>
             <p class="mt-3">Constants (substitute them for the names in the source when compiling):</p>
             <table class="w-full">
                 <?php foreach ($c['constants'] as $k => $v): ?>
