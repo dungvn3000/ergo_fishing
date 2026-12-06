@@ -94,6 +94,11 @@ body.game::after { background: repeating-linear-gradient(to bottom, transparent 
 .stage-cta { position: absolute; left: 50%; bottom: .8rem; transform: translateX(-50%); white-space: nowrap; }
 .px-btn-go:not(:disabled) { background: #00e436; box-shadow: inset -4px -4px 0 #008751, inset 4px 4px 0 #fff1e8, 4px 4px 0 #000; } /* green, normal size */
 .stage-cta-top { bottom: auto; top: .6rem; } /* FISHING…: up top, out of the way of the bite and the reel */
+/* FISHING…: pixel stripes marching across the button, so a long wait still shows the page is alive */
+.stage-cta-top:disabled { background-image: linear-gradient(45deg, #83796e 25%, transparent 25%, transparent 50%, #83796e 50%, #83796e 75%, transparent 75%);
+  background-size: 16px 16px; animation: march 1s steps(8) infinite; }
+@keyframes march { to { background-position: 16px 0; } }
+@media (prefers-reduced-motion: reduce) { .stage-cta-top:disabled { animation: none; } }
 .stage-cta:active:not(:disabled) { transform: translate(calc(-50% + 4px), 4px); } /* keep it centred when pressed */
 .catch-lose { border-color: #83769c; }
 .catch-lose .banner-t { color: #c2c3c7; text-shadow: 3px 3px 0 #1d2b53; }

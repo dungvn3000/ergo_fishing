@@ -49,7 +49,7 @@
         </div>
         <!-- opens the rod dialog; while a line is out it just says so -->
         <button type="button" class="px-btn px-btn-go stage-cta" :class="address && stage() !== 'rest' && 'stage-cta-top'" @click="$refs.rod.showModal()" :disabled="!!address && stage() !== 'rest'"
-            x-text="!address ? 'CONNECT WALLET' : stage() === 'rest' ? 'CAST A LINE' : 'FISHING…' + waitText()"></button>
+            ><span class="bob" x-show="address && stage() !== 'rest'" aria-hidden="true"></span><span x-text="!address ? 'CONNECT WALLET' : stage() === 'rest' ? 'CAST A LINE' : 'FISHING…' + waitText()"></span></button>
     </section>
 
     <!-- the catch: congratulations on a fish, comfort on a boot; one at a time, the next waits until this one closes -->
