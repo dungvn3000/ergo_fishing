@@ -199,7 +199,7 @@ const img = (m, s = 3) => (imgs[`${m}:${s}`] ??= spriteURL(m, s));
 
 Alpine.data('pond', () => ({
     s: {}, mine: {}, address: '', bait: UNIT, busy: false, error: '', muted: store.get('muted', false), banner: null,
-    scene: null, queue: Promise.resolve(), castAt: 0, claimSent: store.get('claimSent', {}), // kept: a reload must not offer the claim again
+    scene: null, queue: Promise.resolve(), castAt: 0, shown: {}, claimSent: store.get('claimSent', {}), // kept: a reload must not offer the claim again
     // one row per fish, one column per bait: odds from contracts/revealed.es
     // header: the bait's sprite and price (its name in the tooltip), short enough for four columns
     guideBaits: Object.keys(BAITS).map((b, i) => ({ name: BAIT_NAMES[b], price: String(Number(b) / 1e9), img: img(BAIT_SPRITES[i], 1) })),
@@ -280,10 +280,12 @@ Alpine.data('pond', () => ({
 
     // a result seen for the first time: the bobber bites and the catch comes up, one after another
     showCatch(l, m) {
+        if (this.shown[l.castBox]) return; // once per line on this page, whatever calls come in
+        this.shown[l.castBox] = true;
         const f = fishOf(l.bait, m);
         this.queue = this.queue.then(async () => {
             this.sound(m ? 'win' : 'lose');
-            await this.scene.reel(f);
+            this.scene.caught(f);
             const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
             await new Promise((done) => {
                 this.banner = m ? {

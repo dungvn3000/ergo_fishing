@@ -1,6 +1,6 @@
 // The fishing scene: a 320x180 pixel canvas (scaled up by CSS, image-rendering: pixelated), drawn at 12 fps for a
-// chunky retro feel. Sunset sky, a pier with the angler, fish swimming, a crab and a bubbling clam on the bottom, the bobber. cast() throws the line, reel(kind)
-// makes the bobber bite and pulls up the catch (a boot on a miss). mode(m) follows the player between those: "rest" (no
+// chunky retro feel. Sunset sky, a pier with the angler, fish swimming, a crab and a bubbling clam on the bottom, the bobber. cast() throws the line, caught(kind)
+// puts a fish in the bucket (the catch dialog shows it, no animation). mode(m) follows the player between those: "rest" (no
 // line out: rod up, bobber hanging), "wait" (bobber afloat), "nibble" (the line is about to be opened: it twitches).
 // Every sprite (fish, baits, angler, pier, bobber, crab, clam, weeds, rocks, boot, clouds) comes from sprites.js (AI sheets,
 // see bin/sprites.py); the sky, the sun, the pines and the water are drawn here. PICO-8 palette.
@@ -65,12 +65,12 @@ export function createScene(canvas) {
     const h = KINDS[k].rows.length;
     return { k, x: rnd() * W, y: SEA + 16 + rnd() * (H - SEA - 30 - h), v: (0.4 + rnd() * 0.6) * (n % 2 ? 1 : -1), ph: rnd() * 6 };
   });
-  // the angler's pose: rest (line in, bobber hanging), wait (rod raised, line out), pull (bite and reel)
+  // the angler's pose: rest (line in, bobber hanging), wait (rod raised, line out)
   const ANG = { x: 54, y: SEA - 11 }; // the stool on the pier deck (top at SEA - 12)
   const crab = { x: 160, v: 0.6 }, clamX = 26, bubbles = [];
   const rod = { x: 0, y: 0 };        // rod tip of the current pose, set every frame
   const spot = { x: 214, y: SEA + 2 }; // where the bobber rests
-  let t = 0, act = { kind: "idle", t: 0 }, catchKind = null, onDone = null, mode = "rest", filled = false;
+  let t = 0, act = { kind: "idle", t: 0 }, onDone = null, mode = "rest", filled = false;
   const splashing = [];
 
   // the sun and the pines, fixed: the sun sits half below the horizon like on the banner
@@ -215,7 +215,7 @@ export function createScene(canvas) {
     const a = act; a.t++;
     const resting = a.kind === "idle" && mode === "rest";
     sky(); water(); bottom(); swimmers(); pier(); gear();
-    angler(resting ? "rest" : a.kind === "bite" || a.kind === "reel" ? "pull" : "wait");
+    angler(resting ? "rest" : "wait");
     if (resting) { // line reeled in: the bobber swings under the raised rod tip
       const sw = Math.round(Math.sin(t / 5) * 2);
       line(rod.x + sw, rod.y + 8, 0); bobber(rod.x + sw, rod.y + 10);
@@ -229,24 +229,8 @@ export function createScene(canvas) {
       line(x, y, 4 * u); bobber(Math.round(x), Math.round(y));
       if (a.t === 14) splash(spot.x); // the bobber lands
       if (u === 1) { ripple(spot.x, spot.y, 6); if (a.t > 20) done(); }
-    } else if (a.kind === "bite") { // bobber dips hard
-      const dip = a.t % 4 < 2 ? 4 : 0;
-      line(spot.x, spot.y + dip, 6); bobber(spot.x, spot.y + dip); ripple(spot.x, spot.y + 1, 5 + (a.t % 6));
-      if (a.t === 1) splash(spot.x); // it goes under
-      if (a.t > 16) { act = { kind: "reel", t: 0 }; splash(spot.x); } // the catch leaves the water
-    } else if (a.kind === "reel") { // the catch arcs from the water up to the angler
-      const u = Math.min(1, a.t / 16), k = KINDS[catchKind];
-      const x = spot.x + (rod.x - spot.x) * u, y = spot.y + (rod.y + 4 - spot.y) * u - Math.sin(u * Math.PI) * 30;
-      line(x, y, 0);
-      sprite(ctx, k.rows, x - 4, y, {}, true); // hangs from the line, out to the right of the angler
-      if (u === 1 && a.t > 34) { if (catchKind !== "ung") filled = true; done(); }
-      if (u === 1 && catchKind === "rong") sparkle(x, y); // the dragon shines
     }
     splashes();
-  }
-  function sparkle(x, y) {
-    ctx.fillStyle = t % 2 ? P.Y : P.w;
-    for (let i = 0; i < 6; i++) { const a = t / 2 + i; ctx.fillRect(Math.round(x + Math.cos(a) * 14), Math.round(y + 4 + Math.sin(a) * 10), 1, 1); }
   }
   function done() { act = { kind: "idle", t: 0 }; const f = onDone; onDone = null; f?.(); }
 
@@ -258,11 +242,11 @@ export function createScene(canvas) {
   if (still) frame();
 
   return {
-    /** what the scene shows between cast and reel: "rest", "wait" or "nibble" */
+    /** what the scene shows: "rest", "wait" or "nibble" */
     mode: (m) => { mode = m; if (still) frame(); },
     /** throw the line; resolves when the bobber lands */
     cast: () => new Promise((ok) => { act = { kind: "cast", t: 0 }; onDone = ok; if (still) { frame(); done(); } }),
-    /** a bite, then the catch (a KINDS key) pulled up; resolves when the scene is back to idle */
-    reel: (kind) => new Promise((ok) => { catchKind = KINDS[kind] ? kind : "ung"; act = { kind: "bite", t: 0 }; onDone = ok; if (still) { frame(); done(); } }),
+    /** a catch (a KINDS key): a fish goes into the bucket on the pier (the old boot does not) */
+    caught: (kind) => { if (KINDS[kind] && kind !== "ung") filled = true; if (still) frame(); },
   };
 }
