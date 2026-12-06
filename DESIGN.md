@@ -89,6 +89,35 @@ val roll = h(0) * 256 + h(1)   // first 2 bytes, unsigned (Byte is signed in Erg
 
 Two bytes give 65536 equally likely values, enough resolution for the odds (1/65536 ≈ 0.0015%) and cheap to compute on chain.
 
+**From bait to fish: the contract knows amounts, not names**
+
+The names (Earthworm, Perch, …) exist only on the page and in `Fishing::BAIT_NAMES`. The contracts know a bait only by its ERG amount,
+and carry that amount from box to box so nobody can change it on the way:
+
+```
+ERG sent to the Bait box (SELF.value)
+  → Bait:     only 0.1 / 0.2 / 0.3 / 0.5 ERG can be matched; the Cast must hold that bait's biggest prize, R8 = bait
+  → Cast:     the Revealed must copy R8 unchanged
+  → Revealed: R8 → tier t → its row of 4 cuts → the roll's range → the fish → its fixed prize
+```
+
+- **Bait** (`bait.es`): `top10` maps the amount to the line's value, in tenths of the bait. Any other amount gives `top10 = 0`: the house
+  cannot match it, only the player can spend the box (cancel and get the ERG back).
+
+  ```scala
+  val top10 = if (bait == unit) 15L else if (bait == 2L * unit) 17L else if (bait == 3L * unit) 20L else if (bait == 5L * unit) 100L else 0L
+  cast.value == bait * top10 / 10L && cast.R8[Long].getOrElse(0L) == bait
+  ```
+
+- **Cast** (`cast.es`): `r.R8[Long].getOrElse(-1L) == SELF.R8[Long].get`. The house cannot write a smaller bait into the Revealed box
+  to get a row with smaller odds.
+- **Revealed** (`revealed.es`): `t = 0, 1, 2, 3` for 1, 2, 3, 5 units of R8, then `cuts(4 * t)` to `cuts(4 * t + 3)`.
+
+No `if` forbids a small bait from catching a big fish: the big fish just get a range of width 0 in that bait's row (`roll < 0` is never
+true). Each bigger bait opens one more kind of fish and keeps the smaller ones. The prize is fixed per fish, not per bait: a Perch pays
+0.15 ERG whether a worm or Magic Bait caught it; the bait only decides which ranges exist and how wide they are. The Cast box holds exactly
+the biggest prize that bait can catch, so the house locks no more than the line can ever pay.
+
 **3. The table: where does the roll land**
 
 Each bait has 4 cumulative cuts out of 65536, in the order Dragon Fish, Salmon, Carp, Perch (one row of the thresholds table above).
