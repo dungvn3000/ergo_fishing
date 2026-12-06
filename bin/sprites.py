@@ -7,6 +7,8 @@ F px, and each block takes the most common palette colour of its centre (its edg
 
 Usage (needs Pillow): python3 bin/sprites.py
 """
+import shutil
+import subprocess
 import sys
 from collections import Counter
 from PIL import Image
@@ -124,6 +126,7 @@ def main():
              "export const SPR = {"]
     jobs = [(n, imgf, b, F_FISH) for n, b in FISH.items()] + [(n, img, b, F) for n, b in BOXES.items()] + [(n, img2, b, f) for n, (b, f) in BOXES2.items()] \
         + [(n, img3, b, f) for n, (b, f) in BOXES3.items()]
+    jobs.append(("ungSmall", img, BOXES["ung"], 12))  # the boot lying on the pond's bottom: smaller than the one reeled in
     for name, im, box, f in jobs:
         rows = pixelate(im, box, f)
         if name in MIRROR:
@@ -155,7 +158,11 @@ def brand():
         sq = Image.new("RGBA", (round(side * (1 + 2 * pad)),) * 2, bg or (0, 0, 0, 0))
         sq.alpha_composite(bob, ((sq.width - bob.width) // 2, (sq.height - bob.height) // 2))
         sq.resize((size, size), Image.LANCZOS).save(f"public/img/icon-{size}.png")
-    print("public/img/logo.png, icon-{32,180,192,512}.png")
+    out = ["public/img/logo.png"] + [f"public/img/icon-{n}.png" for n in (32, 180, 192, 512)]
+    # compressed here, or every run rewrites them 2-3x bigger (and git sees them changed)
+    if shutil.which("pngquant"):
+        subprocess.run(["pngquant", "--force", "--ext", ".png", "--quality", "80-95", *out], check=True)
+    print(", ".join(out))
 
 
 if __name__ == "__main__":

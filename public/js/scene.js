@@ -2,7 +2,7 @@
 // chunky retro feel. Sunset sky, a pier with the angler, fish swimming, a crab and a bubbling clam on the bottom, the bobber. cast() throws the line, reel(kind)
 // makes the bobber bite and pulls up the catch (a boot on a miss). mode(m) follows the player between those: "rest" (no
 // line out: rod up, bobber hanging), "wait" (bobber afloat), "nibble" (the line is about to be opened: it twitches).
-// Every sprite (fish, baits, angler, pier, bobber, crab, clam, weeds, rocks, clouds) comes from sprites.js (AI sheets,
+// Every sprite (fish, baits, angler, pier, bobber, crab, clam, weeds, rocks, boot, clouds) comes from sprites.js (AI sheets,
 // see bin/sprites.py); the sky, the sun, the pines and the water are drawn here. PICO-8 palette.
 import { PAL as P, SPR } from "./sprites.js"; // P: 32-colour PICO-8 palette (base keys k n p g o d l w r y Y G b v i s)
 const W = 320, H = 180, SEA = 96; // water line
@@ -137,6 +137,8 @@ export function createScene(canvas) {
     const [, wh] = size(SPR.weed.rows), [, rh] = size(SPR.rock.rows);
     for (const x of weeds) sprite(ctx, SPR.weed.rows, x, H - 2 - wh, {}, false, (j) => Math.round(Math.sin(t / 5 + x) * 1.5 * (1 - j / wh)));
     for (const x of rocks) sprite(ctx, SPR.rock.rows, x, H - 2 - rh);
+    // an old boot someone reeled in once, half sunk in the sand between the weeds
+    sprite(ctx, SPR.ungSmall.rows, 94, H - 1 - SPR.ungSmall.rows.length);
   }
 
   function pier() {
