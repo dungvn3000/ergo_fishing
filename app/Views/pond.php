@@ -28,6 +28,7 @@
         <div class="flex items-center gap-2">
             <a href="<?= site_url('about') ?>" class="px-btn px-btn-sm">ABOUT</a>
             <a href="<?= site_url('rules') ?>" class="px-btn px-btn-sm">RULES</a>
+            <a href="<?= site_url('stats') ?>" class="px-btn px-btn-sm">STATS</a>
             <button class="px-btn px-btn-sm" @click="toggleMute()" :aria-label="muted ? 'Sound on' : 'Sound off'"><span x-show="!muted"><?= icon('volume', 'w-4 h-4') ?></span><span x-show="muted"><?= icon('volume-off', 'w-4 h-4') ?></span></button>
             <span class="chip" x-text="(s.network || '…').toUpperCase()"></span>
         </div>

@@ -6,6 +6,7 @@ use CodeIgniter\Router\RouteCollection;
 $routes->get('/', 'Pond::index', ['filter' => 'csrf']);
 $routes->get('rules', 'Pond::rules');
 $routes->get('about', 'Pond::about');
+$routes->get('stats', 'Pond::stats');
 $routes->get('robots.txt', 'Pond::robots');
 $routes->get('sitemap.xml', 'Pond::sitemap');
 $routes->group('api', static function ($routes) {

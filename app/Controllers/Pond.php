@@ -28,6 +28,27 @@ class Pond extends BaseController
         return view('about');
     }
 
+    /** Pond history from the casts table: totals, catches per fish and per bait, the latest lines. */
+    public function stats(): string
+    {
+        $ended = "ending IS NOT NULL";
+        // what left the house per line: a claimed prize, or the whole Cast box when the house never revealed
+        $paid = 0;
+        foreach (F::query("SELECT bait, prize, ending FROM casts WHERE ending IN ('won', 'timeout')") as $r) {
+            $paid += $r['ending'] === 'timeout' ? F::top((int) $r['bait']) : (int) $r['prize'];
+        }
+        $t = F::query("SELECT COUNT(*) lines, COUNT(DISTINCT player) players, COALESCE(SUM(bait), 0) baits FROM casts WHERE $ended")[0];
+        $kinds = array_column(F::query("SELECT prize, COUNT(*) n FROM casts WHERE ending IN ('won', 'lost', 'expired') GROUP BY prize"), 'n', 'prize');
+        $baits = array_column(F::query("SELECT bait, COUNT(*) n FROM casts WHERE $ended GROUP BY bait"), 'n', 'bait');
+        return view('stats', [
+            'lines' => (int) $t['lines'], 'players' => (int) $t['players'], 'baits' => (int) $t['baits'], 'paid' => $paid,
+            'open' => (int) F::query('SELECT COUNT(*) n FROM casts WHERE ending IS NULL')[0]['n'],
+            'kinds' => $kinds, 'perBait' => $baits,
+            'recent' => F::query("SELECT player, bait, prize, ending, endTx, updatedAt FROM casts WHERE $ended ORDER BY updatedAt DESC LIMIT 20"),
+            'tx' => F::network() === 'testnet' ? 'https://testnet.ergoplatform.com/en/transactions/' : 'https://ergexplorer.com/transactions/',
+        ]);
+    }
+
     public function robots(): ResponseInterface
     {
         return $this->response->setContentType('text/plain')->setBody("User-agent: *\nDisallow: /api/\nSitemap: " . site_url('sitemap.xml') . "\n");
@@ -35,7 +56,7 @@ class Pond extends BaseController
 
     public function sitemap(): ResponseInterface
     {
-        $urls = implode('', array_map(fn ($p) => '<url><loc>' . esc(site_url($p)) . '</loc></url>', ['', 'about', 'rules']));
+        $urls = implode('', array_map(fn ($p) => '<url><loc>' . esc(site_url($p)) . '</loc></url>', ['', 'about', 'rules', 'stats']));
         return $this->response->setContentType('application/xml')
             ->setBody('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . $urls . '</urlset>');
     }
