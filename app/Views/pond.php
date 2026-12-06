@@ -326,7 +326,7 @@ Alpine.data('pond', () => ({
             const salts = this.salts(), seen = store.get('seen', null), first = seen === null, mark = seen ?? {};
             for (const l of this.mine.lines) {
                 // salts go to the server only for lines already in a block (it refuses earlier ones): then it claims for you
-                if (!l.saltKnown && salts[l.saltHash]) this.api('salt', { salt: salts[l.saltHash] }).catch(() => {});
+                if (!l.saltKnown && l.castConfirmed && salts[l.saltHash]) this.api('salt', { salt: salts[l.saltHash] }).catch(() => {});
                 const m = this.prize(l);
                 // first visit on this browser: old results are marked seen, not replayed
                 if (m !== null && !mark[l.castBox]) { mark[l.castBox] = 1; if (!first) this.showCatch(l, m); }
