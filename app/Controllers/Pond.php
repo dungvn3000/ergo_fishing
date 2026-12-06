@@ -31,6 +31,12 @@ class Pond extends BaseController
     /** Pond history from the casts table: totals, catches per fish and per bait, the latest lines. */
     public function stats(): string
     {
+        // whole-table queries, open to anyone without a rate limit: a minute old is fine for stats
+        return view('stats', cache()->remember('fishing_stats', 60, fn () => $this->freshStats()));
+    }
+
+    private function freshStats(): array
+    {
         $ended = "ending IS NOT NULL";
         // what left the house per line: a claimed prize, or the whole Cast box when the house never revealed
         $paid = 0;
@@ -40,13 +46,13 @@ class Pond extends BaseController
         $t = F::query("SELECT COUNT(*) lines, COUNT(DISTINCT player) players, COALESCE(SUM(bait), 0) baits FROM casts WHERE $ended")[0];
         $kinds = array_column(F::query("SELECT prize, COUNT(*) n FROM casts WHERE ending IN ('won', 'lost', 'expired') GROUP BY prize"), 'n', 'prize');
         $baits = array_column(F::query("SELECT bait, COUNT(*) n FROM casts WHERE $ended GROUP BY bait"), 'n', 'bait');
-        return view('stats', [
+        return [
             'lines' => (int) $t['lines'], 'players' => (int) $t['players'], 'baits' => (int) $t['baits'], 'paid' => $paid,
             'open' => (int) F::query('SELECT COUNT(*) n FROM casts WHERE ending IS NULL')[0]['n'],
             'kinds' => $kinds, 'perBait' => $baits,
             'recent' => F::query("SELECT player, bait, prize, ending, endTx, updatedAt FROM casts WHERE $ended ORDER BY updatedAt DESC LIMIT 20"),
             'tx' => F::network() === 'testnet' ? 'https://testnet.ergoplatform.com/en/transactions/' : 'https://ergexplorer.com/transactions/',
-        ]);
+        ];
     }
 
     public function robots(): ResponseInterface
@@ -127,22 +133,27 @@ class Pond extends BaseController
                     'confirmed' => F::confirmed($b['boxId'])];
             }
             $rows = F::query('SELECT * FROM casts WHERE player = ? ORDER BY createdAt DESC LIMIT 50', [$address]);
-            // Revealed boxes nobody is spending yet (one request): an open line whose box is missing has a claim in the mempool
-            $free = [];
-            if (array_filter($rows, fn ($r) => $r['revealedBox'] && $r['ending'] === null)) {
-                foreach (F::wallet()->boxes(F::contracts()['revealed']['address']) as $b) $free[$b['boxId']] = true;
-            }
-            $lines = array_map(function ($r) use ($free) {
-                // the result is public once the secret is on chain; before that the secret stays here
+            $lines = array_map(function ($r) {
+                // revealTx is written before the reveal is sent, so for an open line ask the node about its Revealed box
+                // (only this player's, a box or two): unspent, mempool included = revealed; in a block but spent = a claim
+                // is pending; nowhere = that reveal never landed (TAKE ALL must stay possible, CLAIM must not show)
                 $revealed = $r['revealTx'] !== null;
+                $claimPending = false;
+                if ($revealed && $r['ending'] === null) {
+                    $free = F::node('/utxo/withPool/byId/' . $r['revealedBox']) !== null;
+                    $claimPending = ! $free && F::confirmed($r['revealedBox']);
+                    $revealed = $free || $claimPending;
+                }
+                // the result is public once the secret is on chain; before that the secret stays here
                 $prize = $r['prize'] !== null ? (int) $r['prize'] : ($revealed && $r['salt'] ? F::prize($r['secret'], $r['salt'], (int) $r['bait']) : null);
                 return [
                     'castBox' => $r['castBox'], 'bait' => (int) $r['bait'], 'saltHash' => $r['saltHash'], 'castEnd' => (int) $r['castEnd'],
-                    'matchTx' => $r['matchTx'], 'saltKnown' => $r['salt'] !== null, 'revealTx' => $r['revealTx'], 'revealedBox' => $r['revealedBox'],
+                    'matchTx' => $r['matchTx'], 'saltKnown' => $r['salt'] !== null,
+                    'revealTx' => $revealed ? $r['revealTx'] : null, 'revealedBox' => $revealed ? $r['revealedBox'] : null,
                     'secret' => $revealed ? $r['secret'] : null, 'prize' => $prize, 'ending' => $r['ending'], 'endTx' => $r['endTx'],
                     // which step the page shows: the match tx still pending, or the line in a block waiting to be opened
                     'castConfirmed' => $revealed || $r['ending'] !== null || F::confirmed($r['castBox']),
-                    'claimPending' => $r['revealedBox'] !== null && $r['ending'] === null && ! isset($free[$r['revealedBox']]),
+                    'claimPending' => $claimPending,
                 ];
             }, $rows);
             return ['height' => F::height(), 'waiting' => $waiting, 'lines' => $lines];

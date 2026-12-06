@@ -195,6 +195,11 @@ assert.ok(!(await submit(spendTx({ height: node.height, box: castBox2, to: playe
 node.height = line2.castEnd + 30 + 1; // nobody revealed (cron down); HEIGHT of the next block > revealEnd
 await run(); // the house is back too late to reveal: the operator gets a mail
 assert.match(readFileSync(`${tmp}/outbox.txt`, "utf8"), /Subject: ErgoFishing: 1 lines not revealed/);
+// a reveal recorded but never landed (rows go in before the submit): the page must not see it, or TAKE ALL would hide
+{ const w = new DatabaseSync(dbFile);
+  w.prepare("UPDATE casts SET revealTx = ?, revealedBox = ? WHERE castBox = ?").run("ef".repeat(32), "fe".repeat(32), line2.castBox); w.close(); }
+const seen2 = (await api("casts?address=" + player)).lines.find((l) => l.castBox === line2.castBox);
+assert.ok(seen2.revealTx === null && seen2.revealedBox === null && seen2.secret === null && !seen2.claimPending, JSON.stringify(seen2));
 const beforeTake = await balance(player);
 const t = await submit(spendTx({ height: node.height, box: castBox2, to: player }));
 assert.ok(t.ok, JSON.stringify(t.body));
@@ -227,5 +232,5 @@ assert.equal(db().prepare("SELECT COUNT(*) n FROM casts WHERE castBox = ?").get(
 assert.equal(db().prepare("SELECT COUNT(*) n FROM casts WHERE baitBox = ?").get(bait3).n, 1, "the bait got its real line");
 
 node.close();
-console.log("e2e ok: match, salt rules, cancel, reveal at castEnd, claim, self-claim, fake box, sweep, take-all, late-reveal mail, expiry, unsent match");
+console.log("e2e ok: match, salt rules, cancel, reveal at castEnd, claim, self-claim, fake box, sweep, take-all, late-reveal mail, expiry, unsent match, unlanded reveal");
 process.exit(0);
