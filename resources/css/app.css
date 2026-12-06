@@ -127,6 +127,6 @@ footer .link { color: #29adff; }
 ol.steps { list-style: decimal; } ul.steps { list-style: square; }
 .steps li::marker { color: #ff004d; }
 a.logo { text-decoration: none; }
-.logo-img { display: block; height: clamp(1.6rem, 5vw, 2.6rem); width: auto; } /* public/img/logo.png, from resources/sprites/logo.png */
+.logo-img { display: block; height: clamp(2.8rem, 13vw, 5rem); width: auto; } /* public/img/logo.png, from resources/sprites/logo2.png */
 @media (max-width: 600px) { .stage-cta { bottom: .35rem; font-size: 1.1rem; } .stage-cta-top { bottom: auto; top: 3.2rem; } /* below the HUD boxes, no room between them */ .hud-s { display: none; } .hud { top: .35rem; padding: .2rem .4rem .3rem; } .hud-l { left: .35rem; } .hud-r { right: .35rem; } }
 @media (prefers-reduced-motion: reduce) { .bob, .blink { animation: none; } }

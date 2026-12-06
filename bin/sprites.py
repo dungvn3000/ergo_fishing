@@ -137,17 +137,17 @@ def main():
     brand()
 
 
-# logo.png: the wordmark and two square icons (bobber, fish). The AI's grid drifts here, so these are resized smoothly
+# logo2.png: the wordmark with an Ergo coin and a rod; logo.png: the first wordmark and two square icons (bobber, fish). The AI's grid drifts here, so these are resized smoothly
 # from the big drawing instead of snapped to pixels.
-LOGO = (156, 204, 1391, 382)
+LOGO = (101, 219, 1469, 663)  # on logo2.png: the wordmark with the Ergo coin and the rod
 BOBBER = (456, 490, 699, 744)
 NAVY = (29, 43, 83, 255)
 
 
 def brand():
     img = Image.open("resources/sprites/logo.png").convert("RGBA")
-    logo = img.crop(LOGO)
-    logo.resize((720, round(720 * logo.height / logo.width)), Image.LANCZOS).save("public/img/logo.png")
+    logo = Image.open("resources/sprites/logo2.png").convert("RGBA").crop(LOGO)
+    logo.resize((900, round(900 * logo.height / logo.width)), Image.LANCZOS).save("public/img/logo.png")
     bob = img.crop(BOBBER)
     side = max(bob.size)
     for size, pad, bg in ((32, 0.04, None), (180, 0.14, NAVY), (192, 0.14, NAVY), (512, 0.22, NAVY)):
