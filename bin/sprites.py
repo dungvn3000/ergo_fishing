@@ -134,6 +134,28 @@ def main():
     open(out, "w").write("\n".join(lines) + "\n")
     print(f"{out}: {len(jobs)} sprites")
     portraits()
+    brand()
+
+
+# logo.png: the wordmark and two square icons (bobber, fish). The AI's grid drifts here, so these are resized smoothly
+# from the big drawing instead of snapped to pixels.
+LOGO = (156, 204, 1391, 382)
+BOBBER = (456, 490, 699, 744)
+NAVY = (29, 43, 83, 255)
+
+
+def brand():
+    img = Image.open("resources/sprites/logo.png").convert("RGBA")
+    logo = img.crop(LOGO)
+    logo.resize((720, round(720 * logo.height / logo.width)), Image.LANCZOS).save("public/img/logo.png")
+    bob = img.crop(BOBBER)
+    side = max(bob.size)
+    for size, pad, bg in ((32, 0.04, None), (180, 0.14, NAVY), (192, 0.14, NAVY), (512, 0.22, NAVY)):
+        # opaque icons for phones (iOS paints transparency black); the big one leaves the maskable safe zone
+        sq = Image.new("RGBA", (round(side * (1 + 2 * pad)),) * 2, bg or (0, 0, 0, 0))
+        sq.alpha_composite(bob, ((sq.width - bob.width) // 2, (sq.height - bob.height) // 2))
+        sq.resize((size, size), Image.LANCZOS).save(f"public/img/icon-{size}.png")
+    print("public/img/logo.png, icon-{32,180,192,512}.png")
 
 
 if __name__ == "__main__":

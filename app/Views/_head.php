@@ -16,6 +16,9 @@ $author = ['@type' => 'Person', 'name' => 'dungvn3000', 'url' => 'https://x.com/
     <meta name="description" content="<?= esc($description) ?>">
     <link rel="canonical" href="<?= esc($url) ?>">
     <meta name="theme-color" content="#1d2b53">
+    <link rel="icon" type="image/png" sizes="32x32" href="<?= base_url('img/icon-32.png') ?>">
+    <link rel="apple-touch-icon" href="<?= base_url('img/icon-180.png') ?>">
+    <link rel="manifest" href="<?= base_url('manifest.webmanifest') ?>">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="ErgoFishing">
     <meta property="og:locale" content="en_US">

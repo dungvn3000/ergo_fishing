@@ -36,7 +36,7 @@ $other = $caught - array_sum(array_intersect_key($kinds, $fish)); // lines from 
 <body class="game">
 <main class="max-w-3xl mx-auto px-3 sm:px-4 py-4 space-y-8 rules">
     <header class="flex flex-wrap items-center justify-between gap-3">
-        <a href="<?= site_url('/') ?>" class="logo">ERGO<span>FISHING</span></a>
+        <a href="<?= site_url('/') ?>" class="logo"><img src="<?= base_url('img/logo.png') ?>" alt="ErgoFishing" width="720" height="104" class="logo-img"></a>
         <a href="<?= site_url('/') ?>" class="px-btn px-btn-sm">◀ BACK TO THE POND</a>
     </header>
 

@@ -24,7 +24,7 @@
 <noscript><div class="win m-4">ErgoFishing needs JavaScript and the Nautilus wallet.</div></noscript>
 <main x-data="pond" x-cloak class="max-w-5xl mx-auto px-3 sm:px-4 py-4 space-y-5">
     <header class="flex flex-wrap items-center justify-between gap-3">
-        <h1 class="logo">ERGO<span>FISHING</span></h1>
+        <h1 class="logo"><img src="<?= base_url('img/logo.png') ?>" alt="ErgoFishing" width="720" height="104" class="logo-img"></h1>
         <div class="flex items-center gap-2">
             <a href="<?= site_url('about') ?>" class="px-btn px-btn-sm">ABOUT</a>
             <a href="<?= site_url('rules') ?>" class="px-btn px-btn-sm">RULES</a>

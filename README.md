@@ -15,7 +15,8 @@ The contract computes the result from `hash(the line's own secret ++ the player'
   `app/Views/_head.php` (SEO, Open Graph, JSON-LD); `public/img/banner.png` (1536×864) is the share image (`og:image`, `twitter:image`).
 - Sprites: `resources/sprites/sheet*.png` (made with NanoGPT from the banner) → `python3 bin/sprites.py` (needs Pillow) →
   `public/js/sprites.js` (rows of 32-colour PICO-8 palette keys), drawn by `public/js/scene.js`;
-  the catch dialog's big portraits come from `resources/sprites/catch.png` → `public/img/catch/*.png`.
+  the catch dialog's big portraits come from `resources/sprites/catch.png` → `public/img/catch/*.png`;
+  the logo and the app icons (favicon, home screen, `public/manifest.webmanifest`) from `resources/sprites/logo.png` → `public/img/logo.png`, `icon-*.png`.
 - `npm run test:e2e`: the real app + cron + the page's JS on ergo_php's fake node (needs a checkout of `../ergo_php`, or `ERGO_PHP_DIR`).
 
 Setup: `composer install`, `npm ci` (only for tests / building assets), configure `.env` from `env` (HOUSE_MNEMONIC, ERGO_NODE_URL with
