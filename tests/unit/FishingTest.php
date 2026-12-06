@@ -95,6 +95,17 @@ final class FishingTest extends CIUnitTestCase
         $this->assertSame('', F::regHex($box, 'R9'));
     }
 
+    /** A Cast box spent by a tx we did not record: ours if it made a Revealed box for this line, else the player's take-all. */
+    public function testRevealedOut(): void
+    {
+        $h = str_repeat('cd', 32);
+        $out = fn ($addr, $r7) => ['boxId' => "box-$addr", 'address' => $addr, 'additionalRegisters' => ['R7' => "0e20$r7"]];
+        $tx = ['outputs' => [$out('player', $h), $out('revealed', str_repeat('ee', 32)), $out('revealed', $h)]];
+        $this->assertSame('box-revealed', F::revealedOut($tx, 'revealed', $h));
+        $this->assertNull(F::revealedOut(['outputs' => [$out('player', $h)]], 'revealed', $h), 'take-all pays the player');
+        $this->assertNull(F::revealedOut(null, 'revealed', $h), 'tx unknown to the node');
+    }
+
     public function testP2pkRoundTrip(): void
     {
         $this->env('ERGO_NETWORK', 'mainnet');

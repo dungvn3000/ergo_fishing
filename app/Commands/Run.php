@@ -277,8 +277,15 @@ class Run extends BaseCommand
                 }
                 $spent = $cast['spentTransactionId'] ?? null;
                 if ($spent !== null && $spent !== $r['revealTx']) {
-                    F::exec('UPDATE casts SET ending = ?, endTx = ?, updatedAt = ? WHERE castBox = ?', ['timeout', $spent, date('c'), $r['castBox']]);
-                    continue;
+                    // our reveal can land under another id: a later run that still saw the Cast box (the node's index lags a
+                    // block) rebuilt it with another fee box and overwrote revealTx before its submit failed. Read the chain.
+                    $out = F::revealedOut(F::node('/blockchain/transaction/byId/' . $spent), F::contracts()['revealed']['address'], $r['saltHash']);
+                    if ($out === null) {
+                        F::exec('UPDATE casts SET ending = ?, endTx = ?, updatedAt = ? WHERE castBox = ?', ['timeout', $spent, date('c'), $r['castBox']]);
+                        continue;
+                    }
+                    F::exec('UPDATE casts SET revealTx = ?, revealedBox = ?, updatedAt = ? WHERE castBox = ?', [$spent, $out, date('c'), $r['castBox']]);
+                    $r['revealedBox'] = $out;
                 }
                 if ($r['revealedBox'] && ($rev = F::node('/blockchain/box/byId/' . $r['revealedBox'])) && ($by = $rev['spentTransactionId'] ?? null)) {
                     $prize = $r['salt'] ? F::prize($r['secret'], $r['salt'], (int) $r['bait']) : null;

@@ -144,6 +144,15 @@ final class Fishing
         return self::node('/blockchain/box/byId/' . $boxId) !== null;
     }
 
+    /** The Revealed box a node tx made for the line with this saltHash, or null: tells our reveal from a player's take-all. */
+    public static function revealedOut(?array $tx, string $revealedAddress, string $saltHash): ?string
+    {
+        foreach ($tx['outputs'] ?? [] as $o) {
+            if (($o['address'] ?? '') === $revealedAddress && self::reg($o, 'R7', 'Coll[Byte]') === $saltHash) return $o['boxId'];
+        }
+        return null;
+    }
+
     /** Register value of a node box, or null when it is missing or not of $type. */
     public static function reg(array $box, string $r, string $type): mixed
     {
