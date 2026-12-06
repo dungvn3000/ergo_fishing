@@ -199,7 +199,7 @@ const img = (m, s = 3) => (imgs[`${m}:${s}`] ??= spriteURL(m, s));
 
 Alpine.data('pond', () => ({
     s: {}, mine: {}, address: '', bait: UNIT, busy: false, error: '', muted: store.get('muted', false), banner: null,
-    scene: null, queue: Promise.resolve(), castAt: 0, claimSent: {},
+    scene: null, queue: Promise.resolve(), castAt: 0, claimSent: store.get('claimSent', {}), // kept: a reload must not offer the claim again
     // one row per fish, one column per bait: odds from contracts/revealed.es
     // header: the bait's sprite and price (its name in the tooltip), short enough for four columns
     guideBaits: Object.keys(BAITS).map((b, i) => ({ name: BAIT_NAMES[b], price: String(Number(b) / 1e9), img: img(BAIT_SPRITES[i], 1) })),
@@ -375,8 +375,14 @@ Alpine.data('pond', () => ({
             if (!(prize > 0)) throw new Error('This line caught nothing: there is nothing to claim');
             const signed = claimTx({ height: await ergo.get_current_height(), box, salt, prize,
                 claimFee: this.s.rules.claimFee, player: this.address, house: this.s.house });
-            await ergo.submit_tx(signed); // no signature: the Revealed script checks the salt and the outputs
+            try {
+                await ergo.submit_tx(signed); // no signature: the Revealed script checks the salt and the outputs
+            } catch (e) {
+                // the same claim is already on its way (sent from here before, or the server's: no signature, so the same tx)
+                if (!/already in the mempool/i.test([e?.info, e?.message, JSON.stringify(e)].join(' '))) throw e;
+            }
             this.claimSent = { ...this.claimSent, [l.castBox]: true };
+            store.set('claimSent', this.claimSent);
             await this.refresh();
         });
     },
