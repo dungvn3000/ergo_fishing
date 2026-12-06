@@ -388,7 +388,7 @@ lines are still open and the house is not keeping enough for the reveal fee.
 | `POST /api/salt` | the player's salt, accepted only once the Cast is in a block |
 | `GET /api/box/:id` | one unspent box (so the page can build the cancel / take-all tx) |
 
-The API uses CSRF and throttling. The server never builds a tx for the player: the page builds it with Fleet (`public/js/fishing-tx.js`),
+The API is throttled per IP; it has no CSRF token (no login or session to protect). The server never builds a tx for the player: the page builds it with Fleet (`public/js/fishing-tx.js`),
 Nautilus signs.
 
 ### Configuration (`.env`)

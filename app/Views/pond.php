@@ -174,7 +174,6 @@ import { baitTx, spendTx, claimTx, revealedOf, newSalt, saltHashOf, prizeOf, fis
 import { createScene, spriteURL, KINDS } from "<?= asset('js/scene.js') ?>";
 import { play, unlock } from "<?= asset('js/sfx.js') ?>";
 
-const CSRF = <?= json_encode(csrf_hash()) ?>;
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(`fishing.${k}`) ?? 'null') ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(`fishing.${k}`, JSON.stringify(v)); } catch {} } };
 const plain = (o) => JSON.parse(JSON.stringify(o)); // Alpine proxies cannot cross Nautilus' postMessage
 // what the catch dialog says: a few lines each, picked at random
@@ -304,10 +303,9 @@ Alpine.data('pond', () => ({
     async api(path, body) {
         const r = await fetch('<?= site_url('api') ?>/' + path, {
             method: body ? 'POST' : 'GET',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'X-Requested-With': 'XMLHttpRequest' },
+            headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             body: body && JSON.stringify(body),
         });
-        if (r.status === 403) throw new Error('Session expired: reload the page.');
         const data = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
         if (!r.ok || data.error) throw Object.assign(new Error(data.error || `HTTP ${r.status}`), { status: r.status });
         return data;

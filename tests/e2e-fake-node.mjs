@@ -66,13 +66,9 @@ process.on("exit", () => php.kill());
 const base = `http://127.0.0.1:${port}`;
 for (let i = 0; ; i++) { try { await fetch(`${base}/robots.txt`); break; } catch { if (i > 50) throw new Error("php did not start"); await new Promise((r) => setTimeout(r, 200)); } }
 
-// a browser session: cookie + CSRF token from the page
-const page = await fetch(base + "/");
-const cookie = page.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
-const csrf = (await page.text()).match(/const CSRF = "([0-9a-f]+)"/)[1];
 const api = async (path, body) => {
   const r = await fetch(`${base}/api/${path}`, { method: body ? "POST" : "GET", body: body && JSON.stringify(body),
-    headers: { cookie, "X-CSRF-TOKEN": csrf, "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" } });
+    headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" } });
   return { status: r.status, ...(await r.json()) };
 };
 
