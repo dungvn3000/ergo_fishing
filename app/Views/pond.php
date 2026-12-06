@@ -362,7 +362,7 @@ Alpine.data('pond', () => ({
             await ergo.submit_tx(await ergo.sign_tx(plain(unsigned)));
             this.$refs.rod.close(); // watch the bobber fly
             this.castAt = Date.now();
-            this.sound('toss');
+            this.sound('cast');
             this.scene.mode('wait');
             this.scene.cast();
             await this.refresh();

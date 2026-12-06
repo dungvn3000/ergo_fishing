@@ -1,4 +1,4 @@
-// Coin sounds synthesized with Web Audio: no audio files to load.
+// Sounds synthesized with Web Audio: no audio files to load.
 // Browsers start an AudioContext suspended until a user gesture: call unlock() from a click handler.
 let ctx;
 const ac = () => (ctx ??= new AudioContext());
@@ -27,8 +27,21 @@ function tone(freq, at, dur, { type = 'sine', gain = 0.2, to } = {}) {
     o.stop(t + dur);
 }
 
-// metal "ting": a few inharmonic partials that die out fast, like a struck coin
-const ting = (at, base, gain) => [1, 2.76, 5.4].forEach((m, i) => tone(base * m, at, 0.6 / (i + 1), { gain: gain / (i + 1) }));
+// filtered noise whose band slides from one frequency to another: the swish of the rod, the splash of the bobber
+function whoosh(at, dur, from, to, gain) {
+    const c = ac(), t = c.currentTime + at, n = Math.ceil(c.sampleRate * dur);
+    const buf = c.createBuffer(1, n, c.sampleRate), data = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / n);
+    const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    src.buffer = buf;
+    f.type = 'bandpass';
+    f.Q.value = 1.2;
+    f.frequency.setValueAtTime(from, t);
+    f.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.value = gain;
+    src.connect(f).connect(g).connect(c.destination);
+    src.start(t);
+}
 
 // a very short burst of filtered noise: the metal "click" of a strike
 function click(at, freq, dur, gain) {
@@ -46,16 +59,12 @@ function click(at, freq, dur, gain) {
 }
 
 export const sfx = {
-    // thumb flick + the coin whirring up
-    toss() {
-        ting(0, 2200, 0.15);
-        for (let i = 1; i <= 8; i++) tone(420 + i * 70, i * 0.06, 0.05, { type: 'triangle', gain: 0.04 });
-    },
-    // coin hits the table and bounces twice
-    land() {
-        ting(0, 1800, 0.2);
-        ting(0.13, 1850, 0.08);
-        ting(0.22, 1900, 0.035);
+    // the line goes out: the rod whips, the reel ratchets while the bobber flies, then it plops in (the scene lands it at ~1.15 s)
+    cast() {
+        whoosh(0, 0.35, 300, 2400, 0.6);
+        for (let i = 0; i < 14; i++) click(0.12 + i * 0.065, 3500, 0.012, 0.25 * (1 - i / 20));
+        tone(700, 1.15, 0.18, { gain: 0.3, to: 160 });
+        whoosh(1.15, 0.25, 1200, 400, 0.35);
     },
     win() {
         [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.35 + i * 0.1, 0.35, { type: 'triangle', gain: 0.15 }));
