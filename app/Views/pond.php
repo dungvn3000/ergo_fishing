@@ -48,7 +48,7 @@
             <div class="hud-s"><span x-text="s.pond?.lines ?? 0"></span> lines fishing</div>
         </div>
         <!-- opens the rod dialog; while a line is out it just says so -->
-        <button type="button" class="px-btn px-btn-go stage-cta" @click="$refs.rod.showModal()" :disabled="!!address && stage() !== 'rest'"
+        <button type="button" class="px-btn px-btn-go stage-cta" :class="address && stage() !== 'rest' && 'stage-cta-top'" @click="$refs.rod.showModal()" :disabled="!!address && stage() !== 'rest'"
             x-text="!address ? 'CONNECT WALLET' : stage() === 'rest' ? 'CAST A LINE' : 'FISHING…'"></button>
     </section>
 
@@ -78,7 +78,7 @@
             <template x-if="!address">
                 <div class="space-y-4">
                     <p>Connect your Nautilus wallet to fish. Your bait stays in a box of your own until the house matches it; cancel any time.</p>
-                    <button class="px-btn px-btn-big" @click="connect()" :disabled="busy"><?= icon('wallet', 'w-5 h-5') ?> CONNECT WALLET</button>
+                    <button class="px-btn px-btn-go" @click="connect()" :disabled="busy"><?= icon('wallet', 'w-5 h-5') ?> CONNECT WALLET</button>
                 </div>
             </template>
             <template x-if="address">
