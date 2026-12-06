@@ -32,8 +32,9 @@ class Split extends BaseCommand
         // the same lock as fishing:run: a match at the same moment would pick a box this spends. fishing:run starts every
         // minute, so from cron the two always start together: wait for it (a run takes seconds), up to 50 s
         $lock = fopen(WRITEPATH . 'fishing.lock', 'c');
-        for ($i = 0; $lock && ! flock($lock, LOCK_EX | LOCK_NB) && $i < 50; $i++) sleep(1);
-        if (! $lock || $i === 50) {
+        $got = false;
+        for ($i = 0; $lock && ! ($got = flock($lock, LOCK_EX | LOCK_NB)) && $i < 50; $i++) sleep(1);
+        if (! $got) {
             CLI::write('fishing:run is still in progress, try again in a minute.');
             return EXIT_SUCCESS;
         }

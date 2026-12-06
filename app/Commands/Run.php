@@ -34,7 +34,7 @@ class Run extends BaseCommand
     {
         $lock = fopen(WRITEPATH . 'fishing.lock', 'c');
         if (! $lock || ! flock($lock, LOCK_EX | LOCK_NB)) {
-            CLI::write('Another fishing:run is in progress.');
+            CLI::write('fishing.lock is busy (fishing:run, fishing:split or fishing:send): skipping this minute.');
             return EXIT_SUCCESS;
         }
         $h = null;

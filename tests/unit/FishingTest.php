@@ -3,6 +3,7 @@
 use App\Libraries\Fishing as F;
 use CodeIgniter\Test\CIUnitTestCase;
 use Ergo\Wallet;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 /** The parts of Fishing that need no node: the prize table, the env settings, line secrets, registers, the database. */
 final class FishingTest extends CIUnitTestCase
@@ -104,12 +105,12 @@ final class FishingTest extends CIUnitTestCase
     }
 
     /** The database file is created owner-only (it holds the line secrets and player salts) with its table. */
+    #[RunInSeparateProcess] // db() keeps its PDO in a static: a fresh process opens the temp file, never a db another test opened
     public function testDatabase(): void
     {
         $file = tempnam(sys_get_temp_dir(), 'fishing-test-');
         unlink($file);
         $this->env('FISHING_DB', $file);
-        // db() keeps its PDO in a static: this must be the first test of the run to open it (no other unit test does)
         $this->assertSame(0, (int) F::query('SELECT COUNT(*) n FROM casts')[0]['n']);
         F::exec('INSERT INTO casts (castBox, baitBox, player, bait, saltHash, secret, commitment, castEnd, matchTx, createdAt, updatedAt) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
             ['c', 'b', 'p', 100_000_000, 'h', 's', 'm', 7, 't', 'now', 'now']);
