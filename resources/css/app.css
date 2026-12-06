@@ -94,7 +94,7 @@ body.game::after { background: repeating-linear-gradient(to bottom, transparent 
 .catch[open] { animation: pop .25s steps(4); }
 @keyframes pop { from { transform: scale(.6); } to { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .catch[open] { animation: none; } }
-.banner-img { margin: 0 auto .4rem; image-rendering: pixelated; }
+.banner-img { margin: 0 auto .4rem; image-rendering: pixelated; max-width: 100%; } /* width: 3x its pixels, set on load */
 .banner-t { font-family: "VT323", monospace; font-size: clamp(1.8rem, 5vw, 2.8rem); line-height: 1; color: #ffec27; text-shadow: 3px 3px 0 #ff004d; }
 .banner-s { font-family: "VT323", monospace; font-size: 1.4rem; color: #fff1e8; }
 

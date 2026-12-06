@@ -51,7 +51,7 @@
     <!-- the catch: congratulations on a fish, comfort on a boot; one at a time, the next waits until this one closes -->
     <dialog x-ref="catch" class="catch" :class="banner?.win ? 'catch-win' : 'catch-lose'" aria-labelledby="catch-t"
         @close="banner?.done?.()" @click.self="$refs.catch.close()">
-        <img :src="banner?.img" alt="" class="banner-img">
+        <img :src="banner?.img" alt="" class="banner-img" @load="$el.style.width = $el.naturalWidth * 3 + 'px'">
         <h2 id="catch-t" class="banner-t" x-text="banner?.title"></h2>
         <p class="catch-fish" x-text="banner?.fish"></p>
         <p class="catch-msg" x-text="banner?.msg"></p>
@@ -181,6 +181,8 @@ const COMFORTS = [
     'This boot must belong to the old fisherman from long ago...',
     'The fish are just taking a nap. Try another cast!',
 ];
+// the catch dialog's big portraits (bin/sprites.py, from resources/sprites/catch.png)
+const portrait = (kind) => `<?= base_url('img/catch') ?>/${kind}.png`;
 const BAIT_SPRITES = ['giun', 'tep', 'de', 'than']; // scene.js sprites, smallest bait first
 const imgs = {};
 const img = (m, s = 3) => (imgs[`${m}:${s}`] ??= spriteURL(m, s));
@@ -266,10 +268,10 @@ Alpine.data('pond', () => ({
             const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
             await new Promise((done) => {
                 this.banner = m ? {
-                    win: true, img: img(f, 4), title: 'CONGRATS!', fish: `${KINDS[f].name} on the hook!`, msg: pick(CHEERS[f]),
+                    win: true, img: portrait(f), title: 'CONGRATS!', fish: `${KINDS[f].name} on the hook!`, msg: pick(CHEERS[f]),
                     sub: `+${this.fmt(this.net(m) / 1e9)} ERG to your wallet (after a ${this.fmt((this.s.rules?.claimFee ?? 1100000) / 1e9)} fee)`, done,
                 } : {
-                    win: false, img: img(f, 4), title: 'SO CLOSE...', fish: 'Just an old boot', msg: pick(COMFORTS),
+                    win: false, img: portrait(f), title: 'SO CLOSE...', fish: 'Just an old boot', msg: pick(COMFORTS),
                     sub: `Lost ${this.baitName(l.bait)}`, done,
                 };
                 this.$nextTick(() => this.$refs.catch.showModal());

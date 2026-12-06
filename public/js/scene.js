@@ -70,7 +70,8 @@ export function createScene(canvas) {
   const crab = { x: 160, v: 0.6 }, clamX = 26, bubbles = [];
   const rod = { x: 0, y: 0 };        // rod tip of the current pose, set every frame
   const spot = { x: 214, y: SEA + 2 }; // where the bobber rests
-  let t = 0, act = { kind: "idle", t: 0 }, catchKind = null, onDone = null, mode = "rest";
+  let t = 0, act = { kind: "idle", t: 0 }, catchKind = null, onDone = null, mode = "rest", filled = false;
+  const splashing = [];
 
   // the sun and the pines, fixed: the sun sits half below the horizon like on the banner
   const SUN = { x: 236, y: SEA - 4, r: 24 };
@@ -142,6 +143,23 @@ export function createScene(canvas) {
     // the AI pier is 142 px long: shifted left so about 120 px show; its deck top sits at SEA - 12
     sprite(ctx, SPR.pier.rows, -20, SEA - 12);
   }
+  // on the deck beside the angler: the tackle box on the left, the bucket on the right (a fish tail in it once something is caught)
+  function gear() {
+    const deck = ANG.y, box = SPR.tackle.rows, bucket = (filled ? SPR.bucketFish : SPR.bucket).rows;
+    sprite(ctx, box, ANG.x - box[0].length - 2, deck - box.length);
+    sprite(ctx, bucket, ANG.x + 30, deck - bucket.length); // past the hanging bobber
+  }
+  // water splashes: 4 frames, 3 ticks each, bottom on the water line, centred on x
+  const SPLASH = [SPR.splash1.rows, SPR.splash2.rows, SPR.splash3.rows, SPR.splash4.rows];
+  function splashes() {
+    for (let n = splashing.length - 1; n >= 0; n--) {
+      const f = Math.floor((t - splashing[n].t0) / 3);
+      if (f >= SPLASH.length) { splashing.splice(n, 1); continue; }
+      const rows = SPLASH[f], [w, h] = size(rows);
+      sprite(ctx, rows, splashing[n].x - w / 2, SEA + 3 - h);
+    }
+  }
+  const splash = (x) => splashing.push({ x, t0: t });
   function angler(pose) {
     const s = SPR[pose], [, h] = size(s.rows), x = ANG.x, y = ANG.y - h;
     sprite(ctx, s.rows, x, y);
@@ -194,7 +212,7 @@ export function createScene(canvas) {
     t++;
     const a = act; a.t++;
     const resting = a.kind === "idle" && mode === "rest";
-    sky(); water(); bottom(); swimmers(); pier();
+    sky(); water(); bottom(); swimmers(); pier(); gear();
     angler(resting ? "rest" : a.kind === "bite" || a.kind === "reel" ? "pull" : "wait");
     if (resting) { // line reeled in: the bobber swings under the raised rod tip
       const sw = Math.round(Math.sin(t / 5) * 2);
@@ -207,19 +225,22 @@ export function createScene(canvas) {
     } else if (a.kind === "cast") { // the bobber flies from the rod tip to its spot
       const u = Math.min(1, a.t / 14), x = rod.x + (spot.x - rod.x) * u, y = rod.y + (spot.y - rod.y) * u - Math.sin(u * Math.PI) * 40;
       line(x, y, 4 * u); bobber(Math.round(x), Math.round(y));
+      if (a.t === 14) splash(spot.x); // the bobber lands
       if (u === 1) { ripple(spot.x, spot.y, 6); if (a.t > 20) done(); }
     } else if (a.kind === "bite") { // bobber dips hard
       const dip = a.t % 4 < 2 ? 4 : 0;
       line(spot.x, spot.y + dip, 6); bobber(spot.x, spot.y + dip); ripple(spot.x, spot.y + 1, 5 + (a.t % 6));
-      if (a.t > 16) act = { kind: "reel", t: 0 };
+      if (a.t === 1) splash(spot.x); // it goes under
+      if (a.t > 16) { act = { kind: "reel", t: 0 }; splash(spot.x); } // the catch leaves the water
     } else if (a.kind === "reel") { // the catch arcs from the water up to the angler
       const u = Math.min(1, a.t / 16), k = KINDS[catchKind];
       const x = spot.x + (rod.x - spot.x) * u, y = spot.y + (rod.y + 4 - spot.y) * u - Math.sin(u * Math.PI) * 30;
       line(x, y, 0);
       sprite(ctx, k.rows, x - 4, y, {}, true); // hangs from the line, out to the right of the angler
-      if (u === 1 && a.t > 34) done();
+      if (u === 1 && a.t > 34) { if (catchKind !== "ung") filled = true; done(); }
       if (u === 1 && catchKind === "rong") sparkle(x, y); // the dragon shines
     }
+    splashes();
   }
   function sparkle(x, y) {
     ctx.fillStyle = t % 2 ? P.Y : P.w;
