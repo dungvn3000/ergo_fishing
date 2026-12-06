@@ -48,7 +48,7 @@
             <div class="hud-s"><span x-text="s.pond?.lines ?? 0"></span> lines fishing</div>
         </div>
         <!-- opens the rod dialog; while a line is out it just says so -->
-        <button type="button" class="px-btn stage-cta" @click="$refs.rod.showModal()" :disabled="!!address && stage() !== 'rest'"
+        <button type="button" class="px-btn px-btn-go stage-cta" @click="$refs.rod.showModal()" :disabled="!!address && stage() !== 'rest'"
             x-text="!address ? 'CONNECT WALLET' : stage() === 'rest' ? 'CAST A LINE' : 'FISHING…'"></button>
     </section>
 
@@ -60,7 +60,7 @@
         <p class="catch-fish" x-text="banner?.fish"></p>
         <p class="catch-msg" x-text="banner?.msg"></p>
         <p class="banner-s" x-text="banner?.sub"></p>
-        <button type="button" class="px-btn px-btn-big mt-4" @click="$refs.catch.close()" autofocus>FISH AGAIN</button>
+        <button type="button" class="px-btn px-btn-go mt-4" @click="$refs.catch.close()" autofocus>FISH AGAIN</button>
     </dialog>
 
     <div role="alert" class="win win-red flex items-center justify-between gap-3" x-show="error">
@@ -102,7 +102,7 @@
                         </div>
                     </fieldset>
                     <p class="text-base">A big bait still hooks small fish; a small bait cannot catch big ones. Only the Magic Bait (0.5 ERG) can hook the <b class="text-[#ffec27]">Dragon Fish, 5 ERG</b>.</p>
-                    <button class="px-btn px-btn-big w-full" :disabled="busy || !s.pond || !bait || stage() !== 'rest'" x-text="stage() === 'rest' ? 'CAST' : 'FISHING… WAIT FOR THE RESULT'"></button>
+                    <button class="px-btn px-btn-go w-full" :disabled="busy || !s.pond || !bait || stage() !== 'rest'" x-text="stage() === 'rest' ? 'CAST' : 'FISHING… WAIT FOR THE RESULT'"></button>
                     <p class="text-sm opacity-70">Each cast's salt is kept in this browser and only sent to the server once the line is in a block. Do not clear the browser's data while a fish is unclaimed.</p>
                 </form>
             </template>

@@ -92,7 +92,7 @@ body.game::after { background: repeating-linear-gradient(to bottom, transparent 
 .rod-t { font-family: "VT323", monospace; font-size: 1.6rem; color: #ffa300; letter-spacing: .05em; }
 .rod-err { background: #7e2553; border: 3px solid #ff004d; padding: .3rem .6rem; margin-bottom: .8rem; }
 .stage-cta { position: absolute; left: 50%; bottom: .8rem; transform: translateX(-50%); white-space: nowrap; }
-.stage-cta:not(:disabled) { background: #00e436; box-shadow: inset -4px -4px 0 #008751, inset 4px 4px 0 #fff1e8, 4px 4px 0 #000; }
+.px-btn-go:not(:disabled) { background: #00e436; box-shadow: inset -4px -4px 0 #008751, inset 4px 4px 0 #fff1e8, 4px 4px 0 #000; } /* green, normal size */
 .stage-cta:active:not(:disabled) { transform: translate(calc(-50% + 4px), 4px); } /* keep it centred when pressed */
 .catch-lose { border-color: #83769c; }
 .catch-lose .banner-t { color: #c2c3c7; text-shadow: 3px 3px 0 #1d2b53; }
