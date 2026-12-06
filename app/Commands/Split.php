@@ -29,10 +29,12 @@ class Split extends BaseCommand
 
     public function run(array $params)
     {
-        // the same lock as fishing:run: a match at the same moment would pick a box this spends
+        // the same lock as fishing:run: a match at the same moment would pick a box this spends. fishing:run starts every
+        // minute, so from cron the two always start together: wait for it (a run takes seconds), up to 50 s
         $lock = fopen(WRITEPATH . 'fishing.lock', 'c');
-        if (! $lock || ! flock($lock, LOCK_EX | LOCK_NB)) {
-            CLI::write('fishing:run is in progress, try again in a minute.');
+        for ($i = 0; $lock && ! flock($lock, LOCK_EX | LOCK_NB) && $i < 50; $i++) sleep(1);
+        if (! $lock || $i === 50) {
+            CLI::write('fishing:run is still in progress, try again in a minute.');
             return EXIT_SUCCESS;
         }
         try {
@@ -55,6 +57,12 @@ class Split extends BaseCommand
 
         $boxes = F::funds(); // confirmed, without tokens
         $ready = count(array_filter($boxes, fn ($b) => (int) $b['value'] >= $size));
+        // until the split tx is in a block every house box it spends is pending: keep the smallest that pays a reveal fee
+        // out of it, so a reveal (it has a deadline) does not have to wait for that block
+        usort($boxes, fn ($a, $b) => $a['value'] <=> $b['value']);
+        foreach ($boxes as $i => $b) {
+            if (count($boxes) > 1 && (int) $b['value'] >= F::FEE + F::MIN_BOX) { array_splice($boxes, $i, 1); break; }
+        }
         $ifBelow = CLI::getOption('if-below');
         if ($ifBelow !== null && $ready >= (int) $ifBelow) {
             CLI::write("$ready boxes hold " . Wallet::fromNano((string) $size) . " ERG (>= $ifBelow): nothing to do.");

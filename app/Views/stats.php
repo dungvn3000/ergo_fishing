@@ -21,7 +21,6 @@ $catch = static fn (array $r) => match ($r['ending']) {
     'expired' => $name($r['prize']) . ', unclaimed',
     default   => $name($r['prize']),
 };
-$other = $caught - array_sum(array_intersect_key($kinds, $fish)); // lines from an earlier prize table
 ?>
 <!doctype html>
 <html lang="en" data-theme="retro">
@@ -64,10 +63,6 @@ $other = $caught - array_sum(array_intersect_key($kinds, $fish)); // lines from 
                     <td class="text-right"><?= $prize ? $erg($prize) : '—' ?></td><td class="text-right"><?= $n ?></td>
                     <td class="text-right"><?= $caught ? number_format($n / $caught * 100, 1) . '%' : '—' ?></td></tr>
             <?php endforeach ?>
-            <?php if ($other): ?>
-                <tr><td></td><td>Other prizes (earlier table)</td><td class="text-right">—</td><td class="text-right"><?= $other ?></td>
-                    <td class="text-right"><?= number_format($other / $caught * 100, 1) ?>%</td></tr>
-            <?php endif ?>
             </tbody>
         </table>
     </section>

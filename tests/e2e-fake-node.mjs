@@ -233,11 +233,15 @@ assert.equal(db().prepare("SELECT COUNT(*) n FROM casts WHERE baitBox = ?").get(
 
 // ---- fishing:split: the house funds as equal boxes in the game account, so one match does not lock them all
 assert.notEqual((await spark("fishing:split", "--size", "0.5")).code, 0, "boxes under DUST would be merged by the next match");
+const houseBoxes = [...(await unspent(game)), ...(await unspent(treasury))].filter((b) => Number(b.value) >= 2_100_000);
+const kept = houseBoxes.sort((a, b) => Number(a.value) - Number(b.value))[0].boxId; // pays a reveal fee while the split is pending
 r = await spark("fishing:split", "--size", "2", "--max-boxes", "5");
 assert.match(r.out, /Split into 5 boxes of 2 ERG/, r.out);
 node.mine();
 assert.equal((await unspent(game)).filter((b) => Number(b.value) === 2 * ERG).length, 5);
-assert.equal((await unspent(treasury)).length, 0, "treasury boxes went in too");
+const after = [...(await unspent(game)), ...(await unspent(treasury))].map((b) => b.boxId);
+assert.ok(after.includes(kept), "the smallest box that pays a reveal fee stays out of the split");
+assert.ok(houseBoxes.every((b) => b.boxId === kept || !after.includes(b.boxId)), "every other house box went in");
 assert.match((await spark("fishing:split", "--size", "2", "--if-below", "5")).out, /\d+ boxes hold 2 ERG \(>= 5\): nothing to do/);
 
 node.close();
