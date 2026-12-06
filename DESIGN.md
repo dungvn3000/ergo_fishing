@@ -8,7 +8,7 @@ There is no Pond box: the house locks ERG only when someone fishes.
 Goal: **no party can cheat, the house included**. The front-running hole of ErgoFlip (the house cancels games about to
 lose while the tx is still in the mempool) is closed by the contract, not by "trust the code".
 
-Status: contracts, server, game page and rules page are done and run locally; not yet deployed (section 10).
+Status: live on mainnet at https://ergofishing.com since 2026-12-06.
 
 ---
 
@@ -20,16 +20,16 @@ Status: contracts, server, game page and rules page are done and run locally; no
    **One line at a time:** while a bait is waiting or a line has no result yet, the button is locked ("FISHING… WAIT FOR THE RESULT").
 4. Within 1–2 blocks, the house **matches** the bait: the bait + the house's share are locked together in one **Cast box** (the line)
    holding exactly the price of the biggest fish that bait can catch. While it is not matched, the player can press **CANCEL** to get the bait back at any time.
-5. **About 2 blocks after the match**, the house **reveals the line** (publishes that line's secret on-chain). The page sends the
-   player's salt to the server once the line is in a block. The result usually arrives 5–7 minutes after the cast.
+5. **The block after castEnd**, the house **reveals the line** (publishes that line's secret on-chain). The page sends the
+   player's salt to the server once the line is in a block. A game takes about 4 blocks: bait in a block, match, line in a block, reveal.
 6. On a catch: the server claims the fish for the player, the money goes to the player's wallet (minus the 0.0011 fee). If the server is down the player presses **CLAIM MYSELF**: the page
    builds the claim tx itself (no signature needed) from the salt in the browser and the secret read straight from the Revealed box. On a miss: the house sweeps the line.
 
 The page tracks the line for the player:
-- The **basket** shows the current step (1/3 bait waiting for a block / waiting for a match, 2/3 house has matched, 3/3 about to reveal), explorer links for
+- The **basket** shows the current step (1/4 bait waiting for a block, 2/4 waiting for a match, 3/4 line waiting for a block, 4/4 about to reveal), explorer links for
   each tx (bait, match, reveal, claim / house sweep) and the money actually received (fee deducted).
 - The **angler** on the pond scene follows the state: resting (rod propped, float hanging) when there is no line; float afloat when the bait awaits a match;
-  float bobbing when about to reveal; pulls up a fish or an old boot when there is a result, with a congratulation / consolation dialog.
+  float twitching when about to reveal; with a result, a congratulation / consolation dialog opens at once (a fish goes into the bucket on the pier).
 - While a salt has not reached the server, the basket reminds the player to keep the page open and the browser asks again when leaving the page.
 7. If the house does not reveal on time (30 blocks): the player presses **TAKE ALL** and receives the whole line, worth the biggest fish of that bait.
 
@@ -64,6 +64,89 @@ in the long run. The biggest fish of each bait is also the one that bait hooks m
 (`contracts/revealed.es`), readable by anyone on-chain.
 
 The claim fee (0.0011 ERG) is deducted from what the player receives: bait 0.1 hooking a Perch receives 0.15 − 0.0011 = 0.1489 ERG.
+
+### How the contract picks the fish
+
+The fish is decided by one number, `roll`, that **neither side can choose alone**, and a fixed table in `contracts/revealed.es`.
+
+**1. Two secrets, each locked before the other is known**
+
+| | Who | Locked on chain as | When |
+|---|---|---|---|
+| `salt` | player | `saltHash = blake2b256(salt)` in the Bait box (R5) | at the cast |
+| `secret` | house | `commitment = blake2b256(secret)` in the Cast box (R4) | at the match |
+
+The house picks its secret while it sees only `saltHash`, and the player picked the salt before the secret existed (the house
+derives it from the mnemonic and the Bait box id, which only exists after the cast). The Cast box lets the house reveal only a
+secret whose hash is the commitment, and the Revealed box accepts only a salt whose hash is `saltHash`: neither can be swapped later.
+
+**2. The roll: 0..65535**
+
+```scala
+val h = blake2b256(secret ++ salt)
+val roll = h(0) * 256 + h(1)   // first 2 bytes, unsigned (Byte is signed in ErgoScript: +256 when negative)
+```
+
+Two bytes give 65536 equally likely values, enough resolution for the odds (1/65536 ≈ 0.0015%) and cheap to compute on chain.
+
+**3. The table: where does the roll land**
+
+Each bait has 4 cumulative cuts out of 65536, in the order Dragon Fish, Salmon, Carp, Perch (one row of the thresholds table above).
+The contract walks them and the first cut above the roll wins:
+
+```scala
+val cuts = Coll(0, 0, 0, 42160,  0, 0, 34337, 40829,  0, 26443, 32784, 39125,  4047, 14494, 24941, 35388)
+val p10 = if (roll < cuts(4 * t)) 500L          // Dragon Fish 5 ERG
+     else if (roll < cuts(4 * t + 1)) 60L        // Salmon 0.6
+     else if (roll < cuts(4 * t + 2)) 34L        // Carp 0.34
+     else if (roll < cuts(4 * t + 3)) 15L        // Perch 0.15
+     else 0L                                     // old boot
+val prize = unit * p10 / 10L
+```
+
+`t` is the bait tier (0..3 for 0.1 / 0.2 / 0.3 / 0.5 ERG, read from R8). Magic Bait (t = 3) splits the wheel like this:
+
+| roll | Fish | Chance |
+|---|---|---|
+| 0 – 4046 | Dragon Fish 5 ERG | 4047 / 65536 = 6.18% |
+| 4047 – 14493 | Salmon 0.6 | 10447 / 65536 = 15.94% |
+| 14494 – 24940 | Carp 0.34 | 15.94% |
+| 24941 – 35387 | Perch 0.15 | 15.94% |
+| 35388 – 65535 | old boot | 46.00% |
+
+A cut equal to the one before it is a range of width 0: that fish cannot bite this bait. That is why Earthworm (`0, 0, 0, 42160`)
+only ever hooks a Perch (roll < 42160, 64.33%) or the boot.
+
+**4. Where the cuts come from**
+
+For each bait: RTP = Σ (width of the fish's range / 65536) × prize / bait = 96.5%. With the overall hit rate kept and the smaller fish
+sharing equally, the biggest fish's range is whatever makes the sum 0.965. Earthworm: 42160 / 65536 × 0.15 / 0.1 = 0.9650.
+`tests/unit/FishingTest.php` (`testEveryBaitPaysBack965Percent`) recomputes this for every bait, so a typo in the table fails the build.
+
+**5. The contract pays by itself**
+
+With the prize computed in the script, the Revealed box only lets it go three ways: a claim paying the player at least
+`prize − claimFee` (anyone holding the salt, no signature), the house sweeping a line the salt proves lost (`prize == 0`), or the house
+taking a winning line nobody claimed after `claimEnd`. The house cannot keep a catch, and the player cannot claim a boot.
+
+**Worked example, a real mainnet line** (Earthworm 0.1 ERG; the secret is R4 of Revealed box `873d12fa…`, the salt is context var 0 of
+claim tx `9e83bccf…`, both public once claimed):
+
+```
+secret = 9fd31aacf66d003bbee5382eeea70fbc5a9bba646cf2e365620d8b724491018b
+salt   = 9ec92618f962a14b52d98e4e528e78adcc039b001ab3c1032ab2813a97b1feca
+blake2b256(secret ++ salt) = 1cc2 97bb…
+roll   = 0x1cc2 = 7362   < 42160 (Earthworm's Perch cut)  →  Perch, 0.15 ERG (0.1489 after the claim fee)
+```
+
+Check it yourself:
+
+```bash
+python3 -c "import hashlib; h=hashlib.blake2b(bytes.fromhex('9fd31aacf66d003bbee5382eeea70fbc5a9bba646cf2e365620d8b724491018b9ec92618f962a14b52d98e4e528e78adcc039b001ab3c1032ab2813a97b1feca'), digest_size=32).digest(); print(h[0]*256+h[1])"
+```
+
+The page (`prizeOf` in `public/js/fishing-tx.js`) and the server (`Fishing::prize`) run the same formula, only to show the fish before
+the claim: what is paid is always what the contract computes.
 
 ---
 
