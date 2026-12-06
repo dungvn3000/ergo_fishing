@@ -7,7 +7,7 @@ import { register } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createServer } from "node:net";
 import { DatabaseSync } from "node:sqlite";
@@ -54,7 +54,8 @@ const tmp = mkdtempSync(`${tmpdir()}/fishing-e2e-`);
 process.on("exit", () => rmSync(tmp, { recursive: true, force: true }));
 const dbFile = `${tmp}/fishing.sqlite`;
 const appEnv = { ...process.env, CI_ENVIRONMENT: "development", ERGO_CLI: cli, ERGO_NETWORK: "mainnet", ERGO_NODE_URL: node.url,
-  HOUSE_MNEMONIC: house.mnemonic, FISHING_MAX_BAIT: String(ERG / 2), FISHING_DB: dbFile, THROTTLE_API_PER_MIN: "0" };
+  HOUSE_MNEMONIC: house.mnemonic, FISHING_MAX_BAIT: String(ERG / 2), FISHING_DB: dbFile, THROTTLE_API_PER_MIN: "0",
+  NOTIFY_EMAIL: "ops@example.test", NOTIFY_OUTBOX: `${tmp}/outbox.txt` };
 const spark = (...args) => new Promise((ok) => execFile("php", ["-d", "variables_order=EGPCS", "spark", ...args], { cwd: app, env: appEnv }, (e, out, err) => ok({ code: e?.code ?? 0, out: out + err })));
 const run = async () => { const r = await spark("fishing:run"); process.stdout.write(r.out.replace(/^/gm, "  | ")); return r; };
 const db = () => new DatabaseSync(dbFile, { readOnly: true });
@@ -192,6 +193,8 @@ const line2 = mine.lines.find((l) => l.saltHash === saltHashOf(salt2));
 const castBox2 = (await api("box/" + line2.castBox)).box;
 assert.ok(!(await submit(spendTx({ height: node.height, box: castBox2, to: player }))).ok, "take-all before revealEnd");
 node.height = line2.castEnd + 30 + 1; // nobody revealed (cron down); HEIGHT of the next block > revealEnd
+await run(); // the house is back too late to reveal: the operator gets a mail
+assert.match(readFileSync(`${tmp}/outbox.txt`, "utf8"), /Subject: ErgoFishing: 1 lines not revealed/);
 const beforeTake = await balance(player);
 const t = await submit(spendTx({ height: node.height, box: castBox2, to: player }));
 assert.ok(t.ok, JSON.stringify(t.body));
@@ -211,5 +214,5 @@ assert.equal(ends[saltHashOf(salt2)], "timeout");
 assert.equal((await api("state")).pond.lines, 0, "no line left in the water");
 
 node.close();
-console.log("e2e ok: match, salt rules, cancel, reveal at castEnd, claim, self-claim, fake box, sweep, take-all, expiry");
+console.log("e2e ok: match, salt rules, cancel, reveal at castEnd, claim, self-claim, fake box, sweep, take-all, late-reveal mail, expiry");
 process.exit(0);

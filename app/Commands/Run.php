@@ -3,6 +3,7 @@
 namespace App\Commands;
 
 use App\Libraries\Fishing as F;
+use App\Libraries\Notifier;
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
 use RuntimeException;
@@ -24,6 +25,10 @@ class Run extends BaseCommand
     protected $usage       = 'fishing:run';
 
     private int $failed = 0;
+    private string $lastError = '';
+
+    public const FAILS_TO_MAIL = 5;  // consecutive failed runs (~5 minutes) before the operator hears of it
+    public const LATE = 20;          // blocks after castEnd: a line still unrevealed by then gets a mail (deadline: REVEAL_WINDOW)
 
     public function run(array $params)
     {
@@ -32,6 +37,7 @@ class Run extends BaseCommand
             CLI::write('Another fishing:run is in progress.');
             return EXIT_SUCCESS;
         }
+        $h = null;
         try {
             $h = F::height();
             // reveal first: it has a deadline and needs a house box for its fee, which a match would otherwise spend
@@ -41,14 +47,59 @@ class Run extends BaseCommand
                 } catch (\Throwable $e) {
                     // one failing step (node error, not enough funds) must not stop the others
                     $this->failed++;
-                    CLI::error("$step: {$e->getMessage()}");
+                    $this->lastError = "$step: {$e->getMessage()}";
+                    CLI::error($this->lastError);
                 }
             }
-        } catch (RuntimeException $e) {
-            CLI::error($e->getMessage());
-            return EXIT_ERROR;
+        } catch (\Throwable $e) { // the node unreachable: still counted, so the watch below can mail
+            $this->failed++;
+            $this->lastError = $e->getMessage();
+            CLI::error($this->lastError);
         }
+        $this->watch($h);
         return $this->failed ? EXIT_ERROR : EXIT_SUCCESS;
+    }
+
+    /**
+     * Tells the operator when the house is in trouble (Notifier), and pings FISHING_PING_URL after a clean run so an
+     * outside uptime monitor notices when the runs stop altogether (cron dead, server down), which no mail from here can.
+     */
+    private function watch(?int $h): void
+    {
+        try {
+            $file = (env('FISHING_DB') ?: WRITEPATH . 'fishing.sqlite') . '.watch.json'; // beside the database it watches
+            $state = json_decode((string) @file_get_contents($file), true) ?: [];
+            $state['fails'] = $this->failed ? ($state['fails'] ?? 0) + 1 : 0;
+            if (Notifier::enabled()) {
+                // lines past LATE with their Cast in a block (a match tx that never landed is not a line to reveal)
+                $late = $h === null ? [] : array_filter(
+                    F::query('SELECT castBox, castEnd FROM casts WHERE ending IS NULL AND revealTx IS NULL AND castEnd + ? < ?', [self::LATE, $h]),
+                    fn ($r) => F::confirmed($r['castBox']),
+                );
+                $now = time();
+                if (Notifier::due($state, 'late', (bool) $late, $now)) {
+                    $first = min(array_column($late, 'castEnd')) + F::REVEAL_WINDOW;
+                    $ok = Notifier::send(sprintf('ErgoFishing: %d lines not revealed, deadline block %d', count($late), $first),
+                        sprintf("%d lines are past castEnd + %d blocks and still not revealed (height %d).\nAt block %d the first of them "
+                            . "can be taken whole by its player.\n\nLast error: %s\nLog: writable/logs/fishing-run.log\n",
+                            count($late), self::LATE, $h, $first, $this->lastError ?: 'none'));
+                    if (! $ok) unset($state['late']);
+                }
+                if (Notifier::due($state, 'failing', $state['fails'] >= self::FAILS_TO_MAIL, $now)) {
+                    $ok = Notifier::send(sprintf('ErgoFishing: fishing:run failed %d times in a row', $state['fails']),
+                        sprintf("The house job has failed %d runs in a row.\nLast error: %s\n\nOpen lines are revealed only while it runs: "
+                            . "past castEnd + %d blocks players take the whole Cast box.\nLog: writable/logs/fishing-run.log\n",
+                            $state['fails'], $this->lastError, F::REVEAL_WINDOW));
+                    if (! $ok) unset($state['failing']);
+                }
+            }
+            file_put_contents($file, json_encode($state), LOCK_EX);
+            if (! $this->failed && ($url = env('FISHING_PING_URL'))) {
+                @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 10]]));
+            }
+        } catch (\Throwable $e) {
+            CLI::error("watch: {$e->getMessage()}"); // never let the watchdog break the run itself
+        }
     }
 
     /**

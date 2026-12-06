@@ -77,7 +77,20 @@
 # ERGO_NODE_URL = https://node1.example,https://node2.example   # needs the extra index (extraIndex = true)
 # FISHING_MAX_BAIT = 500000000    # largest bait the house matches: 0.1 / 0.2 / 0.3 / 0.5 ERG (start with 100000000)
 # FISHING_DB = /path/fishing.sqlite   # default writable/fishing.sqlite (player salts; line secrets come from HOUSE_MNEMONIC)
-# cron: * * * * * cd /var/www/ergo_fishing && php spark fishing:run >> writable/logs/fishing-run.log 2>&1
+# operator mail from fishing:run: lines near their reveal deadline still unrevealed, or 5 failed runs in a row (every 30 min while it lasts)
+# NOTIFY_EMAIL = you@example.com
+# NOTIFY_OUTBOX = /tmp/fishing-outbox.txt   # write the mails to a file instead of sending (development)
+# email.protocol = smtp
+# email.SMTPHost = smtp.gmail.com
+# email.SMTPPort = 587
+# email.SMTPCrypto = tls
+# email.SMTPUser = you@example.com
+# email.SMTPPass = <app password>
+# email.fromEmail = you@example.com
+# email.fromName = ErgoFishing
+# FISHING_PING_URL = https://hc-ping.com/<uuid>   # GET after every clean run: an uptime monitor mails you when the pings stop (cron or server dead)
+# NODE_BIN = /usr/bin/node   # absolute path when cron's PATH or the web user cannot find node
+# cron, as the web server's user (crontab -u www-data -e), never root: * * * * * cd /var/www/ergo_fishing && php spark fishing:run >> writable/logs/fishing-run.log 2>&1
 
 #--------------------------------------------------------------------
 # ERGOFISHING HTTPS (forced automatically when CI_ENVIRONMENT = production; set explicitly only to override)

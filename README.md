@@ -20,6 +20,20 @@ The contract computes the result from `hash(the line's own secret ++ the player'
 - `npm run test:e2e`: the real app + cron + the page's JS on ergo_php's fake node (needs a checkout of `../ergo_php`, or `ERGO_PHP_DIR`).
 
 Setup: `composer install`, `npm ci` (only for tests / building assets), configure `.env` from `env` (HOUSE_MNEMONIC, ERGO_NODE_URL with
-extraIndex, FISHING_MAX_BAIT), fund the house wallet's index 0 address with ERG, then cron:
-`* * * * * cd /var/www/ergo_fishing && php spark fishing:run >> writable/logs/fishing-run.log 2>&1`.
+extraIndex, FISHING_MAX_BAIT), fund the house wallet's index 0 address with ERG, then cron.
+
+**Cron runs as the web server's user** (the one PHP-FPM runs as, `www-data` on Debian/Ubuntu), never root: `fishing.sqlite` is
+created owner-only (0600) and the cache files belong to whoever writes them first, so a root cron locks the page out
+(`/api/state` fails, salts cannot be sent) or makes every request recompile the contracts. Before opening the game:
+```
+chown -R www-data:www-data /var/www/ergo_fishing/writable
+crontab -u www-data -e
+* * * * * cd /var/www/ergo_fishing && php spark fishing:run >> writable/logs/fishing-run.log 2>&1
+```
+Run `php spark fishing:send` as that user too (`sudo -u www-data php spark fishing:send ...`).
+That user must be able to run Node (the wallet CLI): with Node under root's nvm or outside cron's short PATH, set
+`NODE_BIN` in `.env` to an absolute path it can read, e.g. `/usr/bin/node`; check with `sudo -u www-data php spark fishing:run`.
+**Alerts:** set `NOTIFY_EMAIL` and `email.*` (see `env`): `fishing:run` mails when a line is 20 blocks past castEnd and still not
+revealed (at 30 its player may take the whole Cast box) or after 5 failed runs in a row. Those mails need the job to run at all,
+so also point `FISHING_PING_URL` at an uptime monitor (e.g. healthchecks.io, alert after ~10 minutes without a ping).
 Back up `writable/fishing.sqlite` (the salts players have sent); each line's secret can be recomputed from HOUSE_MNEMONIC.
