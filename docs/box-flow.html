@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ErgoFishing box flow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+/* VOICE work: a technical diagram for the people building and checking the game
+   IDEA an engineering sheet of one line: boxes are contract states, arrows are spends, colour says who signs
+   PICTURE the full Bait → Cast → Revealed flow with every exit, then a time chart of when each path is open
+   COLOUR white / deep pond night, ink, coral = player signs, teal = house signs, ink dashed = anyone
+   TYPE Be Vietnam Pro (Vietnamese) + JetBrains Mono for registers
+   LAYOUT title band, big diagram (scrolls sideways on phones), timeline grid, tx layout table */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1a1e);--ink:light-dark(#10232a,#e4eef0);--mute:light-dark(#5a6d73,#93a8ad);--line:light-dark(#d4dfe1,#24393f);--card:light-dark(#ffffff,#10252b);--pl:light-dark(#d9482b,#ff7a5c);--plt:light-dark(#fdebe6,#3a1d17);--ho:light-dark(#0b7480,#3cc3cf);--hot:light-dark(#e2f3f4,#0f3338);--band:light-dark(#0e4d57,#0f3a42)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{height:auto}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--band);color:#fff}
+h1{font-size:clamp(30px,4.5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+header p{margin:0;max-width:68ch;color:#d6eef0}
+h2{font-size:24px;line-height:1.15;letter-spacing:-.01em;margin:0 0 8px}
+.lead{margin:0 0 20px;color:var(--mute);max-width:70ch}
+.key{display:flex;flex-wrap:wrap;gap:8px 22px;margin:0 0 16px;font-size:14px}
+.key span{display:inline-flex;align-items:center;gap:8px}
+.key i{display:inline-block;width:28px;height:0;border-top:3px solid}
+.scroll{overflow-x:auto}
+figure{margin:0}
+.dia{display:block;width:100%;min-width:760px;height:auto}
+.dia text{font-family:"Be Vietnam Pro",system-ui,sans-serif;fill:var(--ink);font-size:13px}
+.dia .t{font-weight:700;font-size:16px}
+.dia .v{font-weight:600}
+.dia .r{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11.5px;fill:var(--mute)}
+.dia .lab{font-size:12.5px;paint-order:stroke;stroke:var(--bg);stroke-width:5px}
+.dia .box{fill:var(--card);stroke:var(--ink);stroke-width:1.6}
+.dia .pl{fill:var(--plt);stroke:var(--pl);stroke-width:1.6}
+.dia .ho{fill:var(--hot);stroke:var(--ho);stroke-width:1.6}
+.dia .ap{stroke:var(--pl)}.dia .ah{stroke:var(--ho)}.dia .aa{stroke:var(--ink);stroke-dasharray:6 5}
+.dia path{fill:none;stroke-width:2.2}
+figcaption{font-size:14px;color:var(--mute);margin-top:10px;max-width:80ch}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:12px 32px;margin-top:20px;padding:0;list-style:none}
+.rules li{border-top:1px solid var(--line);padding-top:10px;font-size:15px}
+.rules b{display:block}
+.tl{display:grid;grid-template-columns:8.5em 1fr 1fr 2fr .9fr;gap:6px 4px;font-size:13.5px;align-items:center}
+.tl .h{font-weight:600;font-size:12.5px;color:var(--mute);border-bottom:1px solid var(--line);padding-bottom:6px;line-height:1.3}
+.tl .n{font-weight:600}
+.tl .s{border-radius:6px;padding:6px 8px;line-height:1.25;border:1.5px solid}
+.tl .s.p{background:var(--plt);border-color:var(--pl)}
+.tl .s.o{background:var(--hot);border-color:var(--ho)}
+.tl .s.a{background:var(--card);border-color:var(--ink);border-style:dashed}
+.mk{grid-column:2/-1;display:grid;grid-template-columns:1fr 1fr 2fr .9fr;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11.5px;color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;overflow-wrap:anywhere}
+.alt{background:light-dark(#f3f8f8,#0e2227)}
+footer{font-size:13px;color:var(--mute)}
+@media(max-width:600px){.tl{grid-template-columns:5.5em 1fr 1fr 2fr .9fr;font-size:12px}.tl .s{padding:5px 4px}table{font-size:13px}th,td{padding:7px 5px}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>How boxes move in ErgoFishing</h1>
+<p>A player's bait follows only the arrows below, and each arrow is a path the contract allows. No arrow lets the house take a bait or a line before its deadline. The pond is open 24/7: no Pond box, no rounds; the house adds ERG to each line at match time, each line has its own secret, and it is revealed about 2 blocks later.</p>
+</div></header>
+
+<section class="band"><div class="wrap">
+<div class="key" aria-label="Arrow colour key">
+<span><i style="border-color:var(--pl)"></i>player signs</span>
+<span><i style="border-color:var(--ho)"></i>house signs</span>
+<span><i style="border-top-style:dashed;border-color:var(--ink)"></i>anyone can send, no signature needed</span>
+</div>
+<figure>
+<div class="scroll">
+<svg class="dia" viewBox="0 0 960 840" role="img" aria-label="Bait goes from the player wallet into a Bait box, is matched by the house with ERG from the house wallet into a Cast box holding the value of the bait's biggest fish, is revealed about 2 blocks later into a Revealed box, and ends in the player wallet or the house wallet depending on the result and the deadline.">
+<defs>
+<marker id="mp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--pl);stroke:none"/></marker>
+<marker id="mh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--ho);stroke:none"/></marker>
+<marker id="ma" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--ink);stroke:none"/></marker>
+</defs>
+
+<!-- arrows first, nodes on top -->
+<path class="ap" d="M140 72V136" marker-end="url(#mp)"/>
+<text class="lab" x="130" y="110" text-anchor="end">cast</text>
+<path class="ap" d="M180 140V76" marker-end="url(#mp)"/>
+<text class="lab" x="190" y="104">cancel: any time,</text>
+<text class="lab" x="190" y="120">before it is matched</text>
+
+<path class="ah" d="M160 240V375H356" marker-end="url(#mh)"/>
+<text class="lab" x="172" y="290">match</text>
+<text class="lab" x="172" y="306">bait 0.1 / 0.2 / 0.3 / 0.5</text>
+<text class="lab" x="172" y="322">castEnd = H match + 2</text>
+<path class="ah" d="M800 72V375H604" marker-end="url(#mh)"/>
+<text class="lab" x="812" y="190">same match tx:</text>
+<text class="lab" x="812" y="206">+ line − bait</text>
+<text class="lab" x="812" y="222">(only when someone fishes)</text>
+
+<path class="aa" d="M480 430V516" marker-end="url(#ma)"/>
+<text class="lab" x="468" y="462" text-anchor="end">reveal: ~2 blocks after match</text>
+<text class="lab" x="468" y="478" text-anchor="end">castEnd &lt; H ≤ castEnd + 30, anyone with secret</text>
+<path class="ap" d="M600 410H850V466" marker-end="url(#mp)"/>
+<text class="lab" x="612" y="432">house misses the reveal</text>
+<text class="lab" x="612" y="448">H &gt; castEnd + 30</text>
+
+<path class="aa" d="M420 630V682H170V736" marker-end="url(#ma)"/>
+<text class="lab" x="182" y="674">prize &gt; 0, with salt, H ≤ claimEnd</text>
+<path class="ah" d="M480 630V736" marker-end="url(#mh)"/>
+<text class="lab" x="490" y="712">prize = 0, with salt</text>
+<path class="ah" d="M540 630V682H800V736" marker-end="url(#mh)"/>
+<text class="lab" x="790" y="674" text-anchor="end">H &gt; claimEnd</text>
+
+<!-- wallets -->
+<rect class="pl" x="70" y="28" width="180" height="44" rx="22"/>
+<text class="v" x="160" y="55" text-anchor="middle">Player wallet</text>
+<rect class="ho" x="690" y="28" width="220" height="44" rx="22"/>
+<text class="v" x="800" y="55" text-anchor="middle">House wallet (game + fund)</text>
+
+<!-- contract boxes -->
+<rect class="box" x="40" y="140" width="240" height="100" rx="8"/>
+<text class="t" x="56" y="166">Bait box</text><text class="v" x="264" y="166" text-anchor="end">= bait</text>
+<text class="r" x="56" y="192">R4 playerPk</text>
+<text class="r" x="56" y="210">R5 hash(salt)</text>
+<text class="r" x="56" y="228">contract bait.es</text>
+
+<rect class="box" x="360" y="320" width="240" height="110" rx="8"/>
+<text class="t" x="376" y="346">Cast box</text><text class="v" x="584" y="346" text-anchor="end">= biggest fish</text>
+<text class="r" x="376" y="372">R4 hash(per-line secret)</text>
+<text class="r" x="376" y="390">R5 castEnd  R6 playerPk</text>
+<text class="r" x="376" y="408">R7 hash(salt)  R8 bait</text>
+<text class="r" x="376" y="424">contract cast.es</text>
+
+<rect class="pl" x="740" y="470" width="200" height="60" rx="8"/>
+<text class="v" x="840" y="496" text-anchor="middle">Player takes the whole box</text>
+<text x="840" y="516" text-anchor="middle">at the bait's biggest fish</text>
+
+<rect class="box" x="360" y="520" width="240" height="110" rx="8"/>
+<text class="t" x="376" y="546">Revealed box</text><text class="v" x="584" y="546" text-anchor="end">= biggest fish</text>
+<text class="r" x="376" y="572">R4 secret</text>
+<text class="r" x="376" y="590">R5 castEnd  R6 playerPk</text>
+<text class="r" x="376" y="608">R7 hash(salt)  R8 bait</text>
+<text class="r" x="376" y="624">prize = table(hash(secret++salt), bait)</text>
+
+<!-- endings -->
+<rect class="pl" x="30" y="740" width="290" height="84" rx="8"/>
+<text class="v" x="46" y="766">Claim</text>
+<text x="46" y="788">player ← prize − 0.0011</text>
+<text x="46" y="808">house ← line − prize</text>
+
+<rect class="ho" x="380" y="740" width="200" height="84" rx="8"/>
+<text class="v" x="396" y="766">Lost</text>
+<text x="396" y="788">house sweeps the box,</text>
+<text x="396" y="808">no wait</text>
+
+<rect class="ho" x="680" y="740" width="250" height="84" rx="8"/>
+<text class="v" x="696" y="766">Claim expired (24 h)</text>
+<text x="696" y="788">house sweeps the box,</text>
+<text x="696" y="808">even a winning line</text>
+</svg>
+</div>
+<figcaption>Arrow colour is who must sign that tx. Prize = fixed reward of the fish (Perch 0.15, Carp 0.34, Salmon 0.6, Dragon Fish 5 ERG), the same for every bait; line = value of the biggest fish that bait can catch. claimEnd = castEnd + 30 + 720 blocks. The boxes have only the exits drawn here: no arrow goes from Bait or Cast to the house wallet.</figcaption>
+</figure>
+<ul class="rules">
+<li><b>The house cannot know who wins at match time</b>The Bait box holds only hash(salt). The salt is sent to the server only after the Cast is in a block.</li>
+<li><b>Not revealing costs the house more</b>Past castEnd + 30 with no reveal, the player takes the whole line, equal to the bait's biggest prize.</li>
+<li><b>One secret per line</b>The secret is derived from the house mnemonic and the Bait box id: fixed at match time, never repeated, unguessable, and recomputable even if the database is lost.</li>
+<li><b>The contract computes the result</b>The Revealed box computes the prize itself from secret, salt and bait (R8); winnings go only to the playerPk stored in the register.</li>
+<li><b>The salt stays in the browser</b>The page sends the salt while it is open and the Cast is in a block. If the player closes the page and does not return before claimEnd, even a winning line expires: the page warns and asks again when leaving.</li>
+<li><b>The match tx has 2 blocks to get on chain</b>Bait allows castEnd up to H + 3; the server sets H + 2. With only 1 block, a tx that misses the block stays in the mempool, invalid, holding the bait box until the node drops it.</li>
+</ul>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+<h2>Line by bait</h2>
+<p class="lead">Small bait cannot catch big fish, big bait still catches small ones. The line holds exactly the biggest fish's value, so the house adds only the missing part. RTP is 96.5% for every bait; counting the cast fee and the claim fee (0.0011 ERG per tx), the player actually gets back 94.7–96.2%.</p>
+<div class="scroll"><table>
+<thead><tr><th>Bait</th><th>Catches</th><th>Line</th><th>House adds</th><th>Hit rate</th><th>Back after fees</th></tr></thead>
+<tbody>
+<tr><td>Earthworm 0.1 ERG</td><td>Perch 0.15</td><td>0.15 ERG</td><td>0.05 ERG</td><td>64.3%</td><td>94.7%</td></tr>
+<tr><td>Silver Shrimp 0.2 ERG</td><td>Perch 0.15, Carp 0.34</td><td>0.34 ERG</td><td>0.14 ERG</td><td>62.3%</td><td>95.6%</td></tr>
+<tr><td>Cricket 0.3 ERG</td><td>Perch, Carp, Salmon 0.6</td><td>0.6 ERG</td><td>0.3 ERG</td><td>59.7%</td><td>95.9%</td></tr>
+<tr><td>Magic Bait 0.5 ERG</td><td>Perch, Carp, Salmon, Dragon Fish 5</td><td>5 ERG</td><td>4.5 ERG</td><td>54.0%</td><td>96.2%</td></tr>
+</tbody>
+</table></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>When each path is open</h2>
+<p class="lead">Marks are counted per line. The spans are not to scale: the claim window is 720 blocks long. Reveal and the player taking the whole box are never open at the same time, so there is no race.
+The player sees 3 steps in the basket: bait waiting for a block and a match (1/3), house matched, waiting for the line to get into a block (2/3), a fish is biting, reveal soon (3/3). The result usually comes 5–7 minutes after the cast. One line per player at a time: while a bait is waiting or a line has no result yet, the page locks the cast button.</p>
+<div class="scroll"><div class="tl" role="table" aria-label="Open time of each path that spends a box">
+<div class="h" role="columnheader">Box</div>
+<div class="h" role="columnheader">Cast, match<br>any time</div>
+<div class="h" role="columnheader">Reveal<br>30 blocks, house reveals in the first block (~2 blocks after match)</div>
+<div class="h" role="columnheader">Claim<br>720 blocks, ~24 h</div>
+<div class="h" role="columnheader">After that</div>
+
+<div class="n">Bait</div><div class="s o" style="grid-column:2/3">match</div><div style="grid-column:3/-1"></div>
+<div></div><div class="s p" style="grid-column:2/-1">cancel, any time (before match)</div>
+
+<div class="n">Cast</div><div></div><div class="s a" style="grid-column:3/4">reveal</div><div class="s p" style="grid-column:4/-1">player takes the whole box (if not revealed)</div>
+
+<div class="n">Revealed</div><div></div><div class="s a" style="grid-column:3/5">claim (prize &gt; 0)</div><div></div>
+<div></div><div></div><div class="s o" style="grid-column:3/-1">house sweeps lost line (prize = 0, with salt)</div>
+<div></div><div style="grid-column:2/5"></div><div class="s o">house sweeps expired</div>
+
+<div class="mk"><span>cast</span><span>castEnd = H match + 2</span><span>castEnd + 30</span><span>claimEnd</span></div>
+</div></div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+<h2>Tx layout: input i pairs with output i</h2>
+<p class="lead">Each box checks the output at its own index, so two boxes cannot point at the same output. The claim tx allows only one Revealed.</p>
+<div class="scroll"><table>
+<thead><tr><th>Tx</th><th>Who signs</th><th>INPUTS</th><th>OUTPUTS</th></tr></thead>
+<tbody>
+<tr><td>Match</td><td>house</td><td><code>[Bait₁, Bait₂, …, house box]</code></td><td><code>[Cast₁, Cast₂, …, change, fee]</code> (house box: every small box under 1 ERG is merged into the change)</td></tr>
+<tr><td>Reveal</td><td>anyone with the secret (the fee payer signs the fee box)</td><td><code>[Cast₁, Cast₂, …, fee-payer box]</code></td><td><code>[Revealed₁, Revealed₂, …, change, fee]</code></td></tr>
+<tr><td>Claim</td><td>no one, only the salt is needed</td><td><code>[Revealed]</code></td><td><code>[player, house, fee]</code> (bait's biggest fish: no house output)</td></tr>
+<tr><td>Sweep</td><td>house</td><td><code>[lost or expired Revealed, …]</code></td><td>free</td></tr>
+</tbody>
+</table></div>
+<footer><p>Per contracts/bait.es, cast.es, revealed.es and 12 tests on a mock chain (sigmastate).</p></footer>
+</div></section>
+</body>
+</html>

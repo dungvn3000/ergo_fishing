@@ -1,0 +1,147 @@
+<?php
+
+namespace App\Controllers;
+
+use App\Libraries\BadRequest;
+use App\Libraries\Fishing as F;
+use App\Libraries\PublicError;
+use CodeIgniter\HTTP\ResponseInterface;
+use Ergo\Wallet;
+use RuntimeException;
+
+/** The page and its JSON API. The server never builds a player tx: the page does, the player's wallet signs. */
+class Pond extends BaseController
+{
+    public function index(): string
+    {
+        return view('pond');
+    }
+
+    public function rules(): string
+    {
+        return view('rules', ['baits' => F::baits(), 'fee' => F::CLAIM_FEE, 'contracts' => F::contracts(),
+            'explorer' => F::network() === 'testnet' ? 'https://testnet.ergoplatform.com/en/addresses/' : 'https://ergexplorer.com/addresses/']);
+    }
+
+    public function about(): string
+    {
+        return view('about');
+    }
+
+    public function robots(): ResponseInterface
+    {
+        return $this->response->setContentType('text/plain')->setBody("User-agent: *\nDisallow: /api/\nSitemap: " . site_url('sitemap.xml') . "\n");
+    }
+
+    public function sitemap(): ResponseInterface
+    {
+        $urls = implode('', array_map(fn ($p) => '<url><loc>' . esc(site_url($p)) . '</loc></url>', ['', 'about', 'rules']));
+        return $this->response->setContentType('application/xml')
+            ->setBody('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . $urls . '</urlset>');
+    }
+
+    /** The pond (open around the clock), the rules and the contracts (for the page to build baits and for anyone to check). */
+    public function state(): ResponseInterface
+    {
+        return $this->api(function () {
+            $c = F::contracts();
+            return [
+                'network'  => F::network(),
+                'height'   => F::height(),
+                'pond'     => [
+                    // the house share still free for new lines (each takes its top prize - bait); 0 = baits wait for funds
+                    'room'  => max(0, F::houseBalance() - F::FEE - F::MIN_BOX),
+                    'lines' => (int) F::query('SELECT COUNT(*) n FROM casts WHERE ending IS NULL')[0]['n'],
+                ],
+                'rules'    => [
+                    'baits' => F::baits(), 'unit' => F::UNIT, 'claimFee' => F::CLAIM_FEE, 'castBlocks' => F::CAST_BLOCKS,
+                    'revealWindow' => F::REVEAL_WINDOW, 'claimWindow' => F::CLAIM_WINDOW,
+                ],
+                'contracts' => array_map(fn ($x) => ['address' => $x['address'], 'ergoTree' => $x['ergoTree']], $c),
+                'house'     => F::address(F::GAME), // housePk's address: where a self-claim sends the house's share
+            ];
+        });
+    }
+
+    /**
+     * The player's salt, accepted only once their line (Cast box) is in a block: earlier, the house would know the
+     * result while the bait still waits for a match, and could match only losing baits.
+     */
+    public function salt(): ResponseInterface
+    {
+        return $this->api(function () {
+            $salt = $this->request->getJsonVar('salt');
+            if (! is_string($salt) || ! preg_match('/^[0-9a-f]{64}$/', $salt)) throw new BadRequest('Invalid salt');
+            $hash = Wallet::blake2b256(hex2bin($salt));
+            $rows = F::query('SELECT castBox, salt FROM casts WHERE saltHash = ?', [$hash]);
+            if (! $rows) throw new PublicError('This bait has not been matched yet');
+            foreach ($rows as $r) {
+                if ($r['salt'] !== null) return ['ok' => true];
+                if (! F::confirmed($r['castBox'])) throw new PublicError('The line is not in a block yet');
+                F::exec('UPDATE casts SET salt = ?, updatedAt = ? WHERE castBox = ?', [$salt, date('c'), $r['castBox']]);
+            }
+            return ['ok' => true];
+        });
+    }
+
+    /** An address's baits waiting for a match, and its lines with their results. */
+    public function casts(): ResponseInterface
+    {
+        return $this->api(function () {
+            $address = $this->request->getGet('address');
+            if (! is_string($address) || strlen($address) > 64 || ($pk = Wallet::publicKey($address, F::network())) === null) {
+                throw new BadRequest('Invalid wallet address');
+            }
+            $waiting = [];
+            foreach (F::wallet()->boxes(F::contracts()['bait']['address']) as $b) {
+                if (F::reg($b, 'R4', 'SigmaProp') !== $pk) continue;
+                $waiting[] = ['boxId' => $b['boxId'], 'bait' => (int) $b['value'], 'saltHash' => F::reg($b, 'R5', 'Coll[Byte]'), 'box' => $b,
+                    'confirmed' => F::confirmed($b['boxId'])];
+            }
+            $rows = F::query('SELECT * FROM casts WHERE player = ? ORDER BY createdAt DESC LIMIT 50', [$address]);
+            // Revealed boxes nobody is spending yet (one request): an open line whose box is missing has a claim in the mempool
+            $free = [];
+            if (array_filter($rows, fn ($r) => $r['revealedBox'] && $r['ending'] === null)) {
+                foreach (F::wallet()->boxes(F::contracts()['revealed']['address']) as $b) $free[$b['boxId']] = true;
+            }
+            $lines = array_map(function ($r) use ($free) {
+                // the result is public once the secret is on chain; before that the secret stays here
+                $revealed = $r['revealTx'] !== null;
+                $prize = $r['prize'] !== null ? (int) $r['prize'] : ($revealed && $r['salt'] ? F::prize($r['secret'], $r['salt'], (int) $r['bait']) : null);
+                return [
+                    'castBox' => $r['castBox'], 'bait' => (int) $r['bait'], 'saltHash' => $r['saltHash'], 'castEnd' => (int) $r['castEnd'],
+                    'matchTx' => $r['matchTx'], 'saltKnown' => $r['salt'] !== null, 'revealTx' => $r['revealTx'], 'revealedBox' => $r['revealedBox'],
+                    'secret' => $revealed ? $r['secret'] : null, 'prize' => $prize, 'ending' => $r['ending'], 'endTx' => $r['endTx'],
+                    // which step the page shows: the match tx still pending, or the line in a block waiting to be opened
+                    'castConfirmed' => $revealed || $r['ending'] !== null || F::confirmed($r['castBox']),
+                    'claimPending' => $r['revealedBox'] !== null && $r['ending'] === null && ! isset($free[$r['revealedBox']]),
+                ];
+            }, $rows);
+            return ['height' => F::height(), 'waiting' => $waiting, 'lines' => $lines];
+        });
+    }
+
+    /** One unspent box (for the page to build a cancel or take-all tx), mempool-aware. */
+    public function box(string $id): ResponseInterface
+    {
+        return $this->api(function () use ($id) {
+            if (! preg_match('/^[0-9a-f]{64}$/', $id)) throw new BadRequest('Invalid box id');
+            return ['box' => F::node('/utxo/withPool/byId/' . $id) ?? throw new PublicError('This box has already been spent')];
+        });
+    }
+
+    private function api(callable $fn): ResponseInterface
+    {
+        try {
+            return $this->response->setJSON($fn());
+        } catch (BadRequest $e) {
+            return $this->response->setStatusCode(400)->setJSON(['error' => $e->getMessage()]);
+        } catch (PublicError $e) {
+            return $this->response->setStatusCode(409)->setJSON(['error' => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            // may carry node output or config: logged, never shown (CI's error page would dump $_SERVER with the mnemonic)
+            log_message('error', 'fishing {class}: {msg} at {file}:{line}', ['class' => $e::class, 'msg' => $e->getMessage(), 'file' => $e->getFile(), 'line' => $e->getLine()]);
+            return $this->response->setStatusCode($e instanceof RuntimeException ? 503 : 500)->setJSON(['error' => 'Service temporarily unavailable, please try again']);
+        }
+    }
+}

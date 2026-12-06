@@ -1,0 +1,399 @@
+# ErgoFishing: design
+
+Fishing on Ergo. The pond is open **24/7**, with no limit on time or number of lines. The player picks one of 4 baits and casts it into
+**their own box**; the house matches the bait by adding ERG to a shared line, each line with its own secret. A few blocks
+later the house publishes the secret and the contract computes the result: on a catch the player receives the fish's fixed prize, on a miss the bait is lost.
+There is no Pond box: the house locks ERG only when someone fishes.
+
+Goal: **no party can cheat, the house included**. The front-running hole of ErgoFlip (the house cancels games about to
+lose while the tx is still in the mempool) is closed by the contract, not by "trust the code".
+
+Status: contracts, server, game page and rules page are done and run locally; not yet deployed (section 10).
+
+---
+
+## 1. Rules
+
+1. Open the page: you see the pond scene, the current block, how much ERG the house can still add to lines, and the number of lines being fished.
+2. Connect Nautilus, pick a bait: **Earthworm 0.1, Silver Shrimp 0.2, Cricket 0.3 or Magic Bait 0.5 ERG** (the names exist only on the page; the contract knows only the ERG amount).
+3. Press **CAST**: Nautilus signs a tx sending the bait to the player's own **Bait box**. No contention for a box with anyone.
+   **One line at a time:** while a bait is waiting or a line has no result yet, the button is locked ("FISHING… WAIT FOR THE RESULT").
+4. Within 1–2 blocks, the house **matches** the bait: the bait + the house's share are locked together in one **Cast box** (the line)
+   holding exactly the price of the biggest fish that bait can catch. While it is not matched, the player can press **CANCEL** to get the bait back at any time.
+5. **About 2 blocks after the match**, the house **reveals the line** (publishes that line's secret on-chain). The page sends the
+   player's salt to the server once the line is in a block. The result usually arrives 5–7 minutes after the cast.
+6. On a catch: the server claims the fish for the player, the money goes to the player's wallet (minus the 0.0011 fee). If the server is down the player presses **CLAIM MYSELF**: the page
+   builds the claim tx itself (no signature needed) from the salt in the browser and the secret read straight from the Revealed box. On a miss: the house sweeps the line.
+
+The page tracks the line for the player:
+- The **basket** shows the current step (1/3 bait waiting for a block / waiting for a match, 2/3 house has matched, 3/3 about to reveal), explorer links for
+  each tx (bait, match, reveal, claim / house sweep) and the money actually received (fee deducted).
+- The **angler** on the pond scene follows the state: resting (rod propped, float hanging) when there is no line; float afloat when the bait awaits a match;
+  float bobbing when about to reveal; pulls up a fish or an old boot when there is a result, with a congratulation / consolation dialog.
+- While a salt has not reached the server, the basket reminds the player to keep the page open and the browser asks again when leaving the page.
+7. If the house does not reveal on time (30 blocks): the player presses **TAKE ALL** and receives the whole line, worth the biggest fish of that bait.
+
+### Fish table
+
+4 kinds of fish, each with a **fixed prize**, the same whichever bait catches it. A small bait cannot catch big fish, a big bait
+still hooks small fish: the 0.1 bait can only catch Perch, each bait tier unlocks one more kind of fish. A big bait that hooks a small fish may receive less than
+the bait cost (Magic Bait hooking a Perch: 0.15 ERG).
+
+| Fish | Prize | Earthworm 0.1 | Silver Shrimp 0.2 | Cricket 0.3 | Magic Bait 0.5 |
+|---|---|---|---|---|---|
+| Perch | 0.15 ERG | 64.33% | 9.91% | 9.68% | 15.94% |
+| Carp | 0.34 ERG | — | 52.39% | 9.68% | 15.94% |
+| Salmon | 0.6 ERG | — | — | 40.35% | 15.94% |
+| Dragon Fish | 5 ERG | — | — | — | 6.18% |
+| Miss (old boot) | 0 | 35.67% | 37.70% | 40.30% | 46.00% |
+| **Line (biggest fish)** | | 0.15 ERG | 0.34 ERG | 0.6 ERG | 5 ERG |
+
+The result is drawn in 0..65535 (the first 2 bytes of `blake2b256(secret ++ salt)`) and compared with the bait's cumulative thresholds, in the
+order Dragon Fish, Salmon, Carp, Perch (a range width of 0 = that bait cannot catch this kind of fish):
+
+| Bait | Dragon Fish | Salmon | Carp | Perch |
+|---|---|---|---|---|
+| 0.1 | 0 | 0 | 0 | 42160 |
+| 0.2 | 0 | 0 | 34337 | 40829 |
+| 0.3 | 0 | 26443 | 32784 | 39125 |
+| 0.5 | 4047 | 14494 | 24941 | 35388 |
+
+How they were chosen: keep each bait's overall hit rate (64.3 / 62.3 / 59.7 / 54.0%), the fish smaller than the biggest share equally,
+and the biggest fish takes the remainder so that RTP = **96.50% for every bait** (deviation < 0.004%), i.e. the house earns 3.5% of total bait
+in the long run. The biggest fish of each bait is also the one that bait hooks most often (except Magic Bait, where the Dragon Fish at 5 ERG is 6.18%). The table is a constant in the contract
+(`contracts/revealed.es`), readable by anyone on-chain.
+
+The claim fee (0.0011 ERG) is deducted from what the player receives: bait 0.1 hooking a Perch receives 0.15 − 0.0011 = 0.1489 ERG.
+
+---
+
+## 2. Life of a line
+
+All milestones are counted in **block height** (blocks arrive every 2 minutes on average, unevenly), not clock time. There is no pond,
+no round: each line has its own secret and castEnd.
+
+```
+ cast bait   match (cron at h, castEnd = h + 2)   reveal (castEnd + 1 … castEnd + 30)   claim fish (… castEnd + 750)   house sweep
+    |-- 1+ block --|---------- ~2 blocks ----------|------------------ ~24 hours ------------------|
+```
+
+- **Match:** the cron reads the height `h` right before building the tx and sets `castEnd = h + 2` (CAST_BLOCKS = 1): the match tx has 2 blocks
+  to get on chain. Only 1 block is too tight: a tx that misses the block stays in the mempool in an invalid state and holds the bait box (the house
+  cannot match again, the player cannot cancel) until the node drops it. Missing both blocks does the same, but much more rarely. Max 50 baits per tx, max
+  10 txs per run; **no limit on the number of lines**, only on the ERG the house has.
+- **Line secret:** `HMAC-SHA256(HOUSE_MNEMONIC, "ergofishing-line:" ++ baitBoxId)`. It need not be stored before sending the tx,
+  is not lost when the database is lost, nobody can guess it without the mnemonic, and it never repeats (box id is unique). It does not
+  depend on saltHash because a player can reuse a salt: two lines sharing a secret would let the first line's result reveal the second's.
+- **Reveal:** each cron run reveals first and matches after (reveal has a deadline and needs a house box to pay the fee: take the smallest box that covers the fee, keep big boxes for matching). Reveal as soon as the Cast box is in a block (`h ≥ castEnd`); the reveal tx goes in the next block (`HEIGHT > castEnd`, the contract does not allow
+  earlier). Batch up to 100 lines per tx, each Revealed carrying its own secret. The page has a result ~2 blocks after the match, ~5–7 minutes after the cast.
+- **Claim / sweep:** the run after the reveal, if the server has the salt. Without a salt, wait until claimEnd.
+
+### Box flow diagram
+
+`H` = the block height the tx goes into. In parentheses is the condition under which the contract allows spending the box along that path.
+
+```
+ ONE LINE
+ player wallet ──(cast, player signs)──► [Bait = bait 0.1 / 0.2 / 0.3 / 0.5]  R4 playerPk, R5 hash(salt)
+                                           │
+                ┌──────────────────────────┴──────────────────────────┐
+     (cancel: player signs, any time)              (match: house signs, H ≤ castEnd ≤ H + 3, 
+                │                                 house adds line − bait from its wallet)
+                ▼                                                      ▼
+          player wallet                  [Cast = biggest fish]  R4 commitment, R5 castEnd, R6 playerPk, R7 hash(salt), R8 bait
+                                                                       │
+                ┌──────────────────────────────────────────────────────┴───────────┐
+     (reveal: castEnd < H ≤ castEnd + 30,                        (house gives up: H > castEnd + 30,
+      anyone with the secret, no signature)                        player signs)
+                │                                                                  ▼
+                ▼                                                     player wallet: the whole line
+ [Revealed = biggest fish]  R4 secret, R5 castEnd, R6 playerPk, R7 hash(salt), R8 bait
+                │
+                │  contract computes the prize = fish table( hash(secret ++ salt), bait )
+   ┌────────────┼───────────────────────────────┬───────────────────────────────┐
+ (claim: has salt, prize > 0,       (sweep a losing line: house signs,  (expired: H > castEnd + 750,
+  H ≤ castEnd + 750,                 has salt, prize = 0)                house signs, even a winning line)
+  no signature needed,
+  1 Revealed per tx)
+   │                                          ▼                                ▼
+   ▼                                       house wallet                     house wallet
+ OUTPUTS(0) → player: prize − 0.0011
+ OUTPUTS(1) → house:  line − prize   (absent for the biggest fish of the bait)
+```
+
+Layout of a tx that batches many boxes: **input i always goes with output i**.
+
+```
+ match tx:   INPUTS = [Bait_1, Bait_2, ..., house box]  OUTPUTS = [Cast_1, Cast_2, ..., change, fee]
+ reveal tx:  INPUTS = [Cast_1, Cast_2, ..., house box]  OUTPUTS = [Revealed_1, Revealed_2, ..., change, fee]
+ claim tx:   INPUTS = [Revealed]                        OUTPUTS = [player, house, fee]
+```
+
+Graphic version: [docs/box-flow.html](docs/box-flow.html).
+
+---
+
+## 3. Contracts
+
+Three contracts in `contracts/`: Bait, Cast, Revealed. There is no Pond box: the commitment lives in each Cast box. The guarantee
+for the player sits in the Bait box. Dropping the Pond box and switching to a per-line secret **changes no contract**.
+
+| Constant | Value | Used in |
+|---|---|---|
+| `housePk` | key of the game address (index 1) | Bait, Revealed |
+| `unit` | 0.1 ERG | Bait, Revealed |
+| `maxWait` | 3 blocks (the contract forces the result out fast; the server uses 0) | Bait |
+| `revealWindow` | 30 blocks | Cast, Revealed |
+| `claimWindow` | 720 blocks (~24 hours) | Revealed |
+| `claimFee` | 0.0011 ERG | Revealed |
+| `castHash`, `revealedHash` | blake2b256 of the Cast / Revealed ergoTree | Bait, Cast |
+
+Changing one constant changes the contract address. Because `housePk` is hard-coded, a player cannot be tricked into a fake "house".
+
+Index convention: each box checks the output at its own index (`INPUTS.indexOf(SELF, 0)`), so two boxes cannot both
+point at the same output.
+
+### 3.1 Bait box (the player's bait)
+
+R4 = `playerPk`, R5 = `saltHash`. `bait = SELF.value`.
+
+- **Match** (housePk):
+  - `bait` is exactly 0.1, 0.2, 0.3 or 0.5 ERG;
+  - the output at the same index uses the Cast script, `value ==` the prize of the bait's biggest fish (0.15 / 0.34 / 0.6 / 5 ERG);
+  - R4 is a 32-byte commitment (chosen by the house), R5 `castEnd` with `HEIGHT ≤ castEnd ≤ HEIGHT + maxWait`;
+  - R6 = `playerPk`, R7 = `saltHash` copied exactly from the Bait, **R8 = bait**.
+- **Cancel** (playerPk): every other case.
+
+The script is written `if (matched) housePk else playerPk`, not `playerPk || (housePk && matched)`: the match tx needs only one
+signature (the single-key prover of Fleet/ergo_php cannot sign an OR), and the player cannot take the match path themselves.
+
+The house picks the commitment itself and it is still safe: at match time the salt is not revealed (only its hash), so the house cannot know the
+result for any commitment. Limiting `castEnd` keeps the bait from being locked too long and from being matched into a line whose secret is already revealed.
+
+### 3.2 Cast box (the line)
+
+R4 commitment, R5 castEnd, R6 playerPk, R7 saltHash, R8 bait. Value = price of the bait's biggest fish.
+
+- **Reveal** (castEnd < HEIGHT ≤ castEnd + revealWindow, **no signature needed**): the output at the same index is a Revealed box, same
+  value, R4 = `secret` with `blake2b256(secret) == commitment`, R5–R8 copied unchanged. Anyone holding the secret can reveal, so a
+  backup machine can hold the secret.
+- **House gives up** (HEIGHT > castEnd + revealWindow && playerPk): the player takes the whole line.
+
+### 3.3 Revealed box
+
+R4 secret, R5 castEnd, R6 playerPk, R7 saltHash, R8 bait. Context var 0 = salt.
+
+- **Claim** (HEIGHT ≤ claimEnd, no signature needed): `blake2b256(salt) == saltHash`, prize > 0,
+  `OUTPUTS(0)` pays `playerPk` ≥ prize − claimFee, `OUTPUTS(1)` pays `housePk` ≥ value − prize (not needed when the bait's biggest fish is hooked).
+  **Exactly one Revealed per tx** (`INPUTS(0).id == SELF.id`): batching two boxes makes both point at the same house output, and the house
+  would receive only one share.
+- **Sweep a losing line** (housePk, valid salt, prize = 0): no need to wait for claimEnd. It cannot take a winning line because the prize is computed by
+  the contract.
+- **Sweep on expiry** (HEIGHT > claimEnd && housePk): a winning line that nobody claimed.
+
+`claimEnd = castEnd + revealWindow + claimWindow`, so the box only needs to store castEnd.
+
+### 3.4 Tests
+
+`npm test` (`test/contracts.test.mjs`): 12 tests on Fleet's MockChain, with sigmastate really running. They cover every honest path (match, cancel, reveal, claim of every kind of fish each bait can catch on all 4 baits, sweep, expiry, giving up) and the cheating paths: wrong bait
+amount, Cast short by 1 nanoERG, editing R8 to raise the bait, changing player or salt, reordering outputs, paying the player 1 nanoERG short,
+batching two Revealed into one tx, the house sweeping a winning line, revealing too early or too late.
+
+---
+
+## 4. Why nobody can cheat
+
+Result = `hash(secret ++ salt)`:
+- the **salt** is the player's, fixed (only its hash) when the bait is cast;
+- the **secret** is the house's, fixed (commitment in the Cast) at match time, while the salt is not yet revealed; one secret per line;
+- the secret is revealed only after castEnd, when that line is already locked.
+
+| Who | Wants to cheat by | Stopped by |
+|---|---|---|
+| House | choosing a favorable secret at match time | at match time it sees only `saltHash`; the secret is also fixed by the box id |
+| House | changing the secret after seeing the salt | the commitment is already in the Cast box before the salt is revealed |
+| House | matching only baits about to win | at match time only `saltHash` exists; the server accepts the salt only **after** the Cast is in a block |
+| House | cancelling a line about to win while the tx is in the mempool (ErgoFlip's bug) | the Bait has no path for the house to take the money; the Cast has no path for the house to spend it other than reveal |
+| House | not revealing the pond, or revealing only losing lines | not revealing ⇒ the player takes the whole line (biggest fish) |
+| House | writing a lower bait into R8 to pay less | the Bait enforces `R8 == bait`, the Cast enforces that Revealed copies R8 |
+| House | not claiming for a winning line, waiting for expiry to sweep | the **CLAIM MYSELF** button on the page: builds the claim tx from the salt in the browser, no signature needed, sent through the wallet's node (`claimTx` in `fishing-tx.js`) |
+| House | locking the bait for a long time | `castEnd ≤ HEIGHT + 3`, the later windows are constants |
+| Player | choosing a winning salt | when choosing the salt the secret does not exist yet (it is derived from the bait's box id, after the cast) |
+| Player | reusing a salt to guess a later line from an earlier one | each line has a different secret |
+| Player | knowing the result then cancelling the bait (reorg) | only a Bait that is already in a block is matched; see the reorg risk in section 8 |
+| Player | a bait other than 0.1 / 0.2 / 0.3 / 0.5, or a small bait with a Dragon Fish-sized line | the contract forbids the match; the player can only cancel |
+| Third party | matching or cancelling someone else's bait | match needs the house signature, cancel needs the player signature |
+| Third party | changing who receives the money | winnings go only to the `playerPk` in the register |
+
+**Salt:** the browser generates the salt, saves it in localStorage **before signing**, and sends it to the server only once the Cast box is in a block (the server
+checks on chain itself, returns 409 if not). Sending earlier lets the house know the result in advance and match only losing baits. If the salt is lost
+before being sent, the fish cannot be claimed; the page says this clearly.
+
+**The secret is never reused** and can be recomputed from the mnemonic at any time: losing the database does not lose secrets. If the
+mnemonic leaks, both the house wallet and every secret leak.
+
+---
+
+## 5. The house does not match or does not reveal on time
+
+**Not matching** (slow server, house out of ERG, deliberate): the bait stays in the Bait box, the player cancels to get it back, losing only the tx fee. The house
+cannot take the bait and does not know which bait wins, so refusing to match gains nothing.
+
+**Not revealing:** the Cast box has only two paths: **reveal** (castEnd < H ≤ revealEnd) and **the player takes the whole box** (H > revealEnd).
+The two ranges do not overlap, so there is no race.
+
+- Past revealEnd: the player takes the whole line, worth the bait's biggest fish, i.e. the best result for the player (0.15 to 5 ERG),
+  so revealing late always loses money for the house.
+- Revealing only losing lines: for a winning line the player takes the whole box, which beats the prize. This cheat only costs the house more.
+- Revealing too early or too late: locked by the contract.
+- Server down (not deliberate): the consequence is the same as deliberate. Mitigations:
+  - reveal in the block right after castEnd, leaving ~29 blocks to resend;
+  - a backup machine holds the secrets and reveals by itself (the reveal path needs no house signature);
+  - an alert mail when < 10 blocks remain and the line is not yet revealed (**not done**).
+- A player sabotaging so the house cannot reveal in time: each match run does at most 500 lines (10 txs), reveals 100 lines per tx; every line has
+  its own 30 blocks to be revealed.
+
+---
+
+## 6. Server (CodeIgniter 4 + ergo_php)
+
+### House wallet
+
+One mnemonic (`HOUSE_MNEMONIC`), two addresses:
+- **index 0, treasury:** deposit ERG here; the match tx uses it when the game box is not enough.
+- **index 1, game:** holds `housePk` in the contract, contributes to the line first, receives change, and the house share on claims and sweeps.
+
+### `php spark fishing:run` (cron every minute)
+
+One process (lock file `writable/fishing.lock`), doing the steps in order; if a step fails it is logged and the later steps still run.
+
+| Step | What it does |
+|---|---|
+| reveal | house Casts already in a block, `castEnd ≤ h ≤ castEnd + 28`: turn into Revealed with the line's secret. Fee from the smallest house box that covers it (big boxes kept for matching). Runs before match because it has a deadline |
+| settle | only Revealed boxes created by the reveal step (present in the DB; fake boxes that anyone can pay into are ignored). Has salt and wins: claim on the player's behalf; loses or expired: sweep to the game address |
+| match | Bait boxes already in a block, of an allowed bait amount (`FISHING_MAX_BAIT`), oldest first, until the house runs out of ERG: Cast `castEnd = h + 2` (h read right before building the tx), own secret. Spends game boxes then treasury boxes that are already in a block, also gathering every small box < 1 ERG (max 100), signed by [treasury, game] |
+| reconcile | match tx dropped (bait cancelled): delete the row; player took the whole box themselves: `timeout`; player claimed themselves: `won` |
+
+The chain is the source of truth: a box being spent in the mempool is not seen (so nothing is sent twice), a dropped tx makes the box reappear and
+it is handled in the next run. Only house boxes already in a block are spent; pending txs are not chained. The box list is fetched once per
+run, 500 boxes per request (the node is not asked per box).
+
+Signed txs are sent to the node through `Fishing::submit`, where extension and registers are always forced into JSON objects: PHP decodes `{}`
+as `[]` and `{"0": …}` as an array, and a real node rejects both (the e2e fake node accepts them).
+
+### `php spark fishing:send` (withdraw ERG from the house wallet)
+
+`fishing:send <address> <ERG>` or `--keep <ERG>` (send everything except that amount; `--keep 0` withdraws all), `--dry-run`, `--yes`.
+Spends boxes of both game and treasury, change goes back to game, shares the lock with `fishing:run`, asks before sending, and warns when
+lines are still open and the house is not keeping enough for the reveal fee.
+
+### SQLite (`FISHING_DB`, default `writable/fishing.sqlite`, chmod 600)
+
+- `casts(castBox, baitBox, player, bait, saltHash, secret, commitment, castEnd, matchTx, salt, revealTx, revealedBox, prize, endTx, ending, ...)`.
+  Losing the file loses the salts players have sent and the history; secrets can be recomputed.
+
+### Pages and API
+
+| Path | What it does |
+|---|---|
+| `/` | game page: pixel canvas fishing scene, bait choice (a pixel image per bait), cast (one line at a time), basket, cancel, take all, claim myself |
+| `/rules` | rules, fish table, deadlines, fees, ErgoScript source and constants of the 3 contracts so you can compile and compare yourself |
+| `/about` | the project for learning ErgoScript (made to learn ErgoScript, not a casino): concepts you learn, how to play in the right spirit, projects by the same author |
+| `/sitemap.xml`, `/robots.txt` | SEO; each page has JSON-LD |
+| `GET /api/state` | height, pond (room: house balance minus fees, 2 balance requests; lines: number of lines being fished), rules, contract addresses, game address (for claim myself) |
+| `GET /api/casts?address=` | pending baits (with whether in a block yet) and lines with results, `castConfirmed` for step 2/3 → 3/3 (the secret is public only after the reveal) |
+| `POST /api/salt` | the player's salt, accepted only once the Cast is in a block |
+| `GET /api/box/:id` | one unspent box (so the page can build the cancel / take-all tx) |
+
+The API uses CSRF and throttling. The server never builds a tx for the player: the page builds it with Fleet (`public/js/fishing-tx.js`),
+Nautilus signs.
+
+### Configuration (`.env`)
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `CI_ENVIRONMENT` | `production` enforces HTTPS | production |
+| `HOUSE_MNEMONIC` | house wallet | — |
+| `ERGO_NETWORK` / `ERGO_NODE_URL` | the node must have `extraIndex` enabled (sv1.erg.vn does) | — |
+| `FISHING_MAX_BAIT` | largest bait allowed (0.1 ERG: Perch only) | 0.5 ERG |
+| `FISHING_DB` | SQLite path | `writable/fishing.sqlite` |
+
+---
+
+## 7. House capital and profit
+
+There is no pond holding capital up front: the house locks only its share (**line − bait**: 0.05 / 0.14 / 0.3 / 4.5 ERG for baits
+0.1 / 0.2 / 0.3 / 0.5) when someone fishes, until the fish is claimed or swept:
+- with a salt: ~3–4 blocks after the match (match in a block, castEnd, reveal, claim);
+- without a salt: up to ~25 hours (30 + 720 blocks).
+
+Capital needed ≈ **share × the number of lines in the last ~10 minutes** (+ lines missing a salt) + a reserve for a run of Dragon Fish. The house wallet balance
+is always shown on the page (POND ROOM); when it runs out, baits wait.
+
+| Traffic | Bait per hour | Estimated locked capital | Expected profit per day |
+|---|---|---|---|
+| 10 lines of bait 0.1 / hour | 1 ERG | < 1 ERG | ~0.8 ERG |
+| 50 lines of bait 0.1 / hour | 5 ERG | ~1 ERG | ~4 ERG |
+| 100 lines of bait 0.5 / hour | 50 ERG | ~75 ERG | ~42 ERG |
+| 500 lines of bait 0.5 / hour | 250 ERG | ~375 ERG | ~210 ERG |
+
+Expected profit = 3.5% of total bait, before house fees. The standard deviation per line ≈ 0.72 / 0.80 / 0.91 / 2.36 times the bait; with about
+420 / 520 / 680 / 4,500 lines the expected profit exceeds one standard deviation (4 times that to exceed two). The biggest risk
+is the Dragon Fish on bait 0.5: each one costs the house 4.5 ERG, on average 1 per ~16 lines (6.18%, = 8 ERG of bait, the house's expected profit
+0.28 ERG). 100 lines of Magic Bait swing by ±12 ERG: open Magic Bait only when the treasury is ≥ ~50 ERG.
+
+Prizes are fixed, so a big bait hooking a small fish can lose: Silver Shrimp and Cricket hooking a Perch (~10%), Magic Bait hooking a Perch or Carp
+(31.9%) receive less than the bait cost. Chance of a profit: 64.3 / 52.4 / 50.0 / 22.1%.
+
+Treasury exhausted: match skips baits the house cannot cover, baits wait (the player can cancel), the page shows POND ROOM near 0.
+
+### Fees
+
+Each line goes through 4 txs: cast bait, match, reveal, claim/sweep.
+- Player: cast fee 0.0011 ERG (plus the cancel or take-all fee if any); the claim fee is deducted from the winnings.
+- House: match fee (split across up to 50 lines), reveal fee (split across up to 100 lines), sweep fee for a losing line 0.0011 ERG per line
+  (36–46% of lines). With no traffic (1 line per match / reveal tx): ~0.0026 ERG per line, net profit drops to +0.0009 / +0.0044 /
+  +0.0079 / +0.0148 ERG per line (Earthworm nearly breaks even). Batching 10 lines per tx: fee ~0.0006, net profit +0.0029 / +0.0064 /
+  +0.0098 / +0.0168.
+
+---
+
+## 8. Risks and limits
+
+- **Reorg:** only Baits already in a block are matched; reveal in the block right after castEnd, so the Cast has only 1 confirmation. If the match block is
+  lost to a reorg, the secret is already revealed while the bait is not matched: the player knows the result and can cancel a losing bait before the match tx gets back in.
+  A 1-block reorg on Ergo is rare and this window is only a few seconds; for tighter safety raise `REVEAL_DELAY` (at the cost of being slower).
+- **Cancel and match at the same time:** whichever tx enters a block first wins, the other is dropped. Nobody loses money.
+- **Lost salt:** for a winning line whose salt was not sent, clearing the browser loses it. The page saves the salt before signing and sends it automatically when it can.
+- **Capital:** see section 7. There is no low-treasury alert mail yet.
+- **Legal:** the game wagers real money. The page says "only cast the ERG you are willing to lose"; consider blocking regions
+  that ban online gambling.
+
+---
+
+## 9. Testing
+
+| Command | Covers |
+|---|---|
+| `npm test` | 12 contract tests on MockChain (section 3.4), including the page's real `claimTx` (with and without the house share) |
+| `npm run test:e2e` | the real PHP app + `fishing:run` + the page's JS, on the fake node of `../ergo_php` (sigmastate verifies every tx): matching 16 lines (each with its own secret), salt rules, cancel, reveal at exactly castEnd, claiming a Perch, claim myself, fake boxes, sweeping a losing line, gathering small boxes, take all, expiry |
+| `vendor/bin/phpunit` | `Fishing::prize` matches the contract's `prizeOf` (miss and every kind of fish for all 4 baits) |
+
+The fake node in `vendor/dungvn3000/ergo_php` rejects valid signatures; e2e uses the `../ergo_php` checkout (`ERGO_PHP_DIR`).
+
+---
+
+## 10. Launch (mainnet, no testnet)
+
+1. `git init`, deploy like ErgoDrop; production `.env` with the real house wallet; cron `fishing:run` every minute.
+2. Start small: `FISHING_MAX_BAIT = 0.1 ERG` (Perch only), fund ~100 ERG into the treasury (index 0).
+3. After a few days without errors, gradually open baits 0.2 / 0.3 / 0.5 and add treasury according to traffic (section 7). Bait 0.5 needs a treasury
+   that can survive several Dragon Fish in a row (4.5 ERG each).
+
+Tried on mainnet (house wallet ~6 ERG, real Nautilus): cast 4 baits 0.1 / 0.1 / 0.2 / 0.3, match, reveal, server claim,
+claim myself (with the house share), cancel a bait. The trial exposed 4 bugs the fake node could not catch, now fixed: `{}` and `{"0": …}` were sent as
+JSON arrays, the match step spent every box so the reveal step ran out of fee (reveal now runs before match), `claimTx` put the house share after the fee box.
+Not yet tried on mainnet: losing line (house sweep with the salt), Magic Bait, take all, the new fixed prize table.
+
+Not done: alert mail for low treasury / late reveal, a backup machine that reveals by itself (needs the mnemonic or a list of secrets), a fake node as strict
+as the real node about JSON objects (repo `ergo_php`).

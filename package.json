@@ -1,0 +1,33 @@
+{
+  "name": "ergo-fishing",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "ErgoFishing: contracts (Bait, Cast, Revealed) with mock-chain tests, and the self-hosted front-end assets built into public/ (committed: the server needs only PHP).",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "test:e2e": "node tests/e2e-fake-node.mjs",
+    "build": "npm run build:css && npm run build:js && npm run build:fonts",
+    "build:css": "tailwindcss -i resources/css/app.css -o public/css/app.css --minify",
+    "build:js": "esbuild resources/js/alpine.js resources/js/fleet-core.js resources/js/fleet-serializer.js resources/js/fleet-crypto.js --bundle --format=esm --minify --outdir=public/js/vendor",
+    "build:fonts": "node resources/copy-fonts.mjs"
+  },
+  "dependencies": {
+    "@fleet-sdk/compiler": "0.12.0",
+    "@fleet-sdk/core": "0.12.0",
+    "@fleet-sdk/crypto": "0.11.0",
+    "@fleet-sdk/serializer": "0.11.0",
+    "alpinejs": "3.14.9"
+  },
+  "devDependencies": {
+    "@fleet-sdk/mock-chain": "0.12.0",
+    "@fleet-sdk/wallet": "0.12.0",
+    "@fontsource/press-start-2p": "5.3.0",
+    "@fontsource/vt323": "5.3.0",
+    "@tailwindcss/cli": "4.3.5",
+    "daisyui": "5.8.3",
+    "esbuild": "0.28.2",
+    "tailwindcss": "4.3.5"
+  }
+}
