@@ -33,7 +33,6 @@ final class Fishing
     ];
     public const PRIZES = [5_000_000_000, 600_000_000, 340_000_000, 150_000_000]; // fixed, per fish: rong, hoi, chep, ro
     public const BAIT_NAMES = [1 => 'Earthworm', 2 => 'Silver Shrimp', 3 => 'Cricket', 5 => 'Magic Bait']; // per unit, same as fishing-tx.js
-    public const MAX_TOP = 5_000_000_000;   // the biggest Cast box: a dragon on a 0.5 bait
     public const MAX_WAIT = 3;             // castEnd at most this many blocks ahead when matching: results come fast, by contract
     public const REVEAL_WINDOW = 30;       // blocks after castEnd to reveal
     public const CLAIM_WINDOW = 720;       // blocks (~24h) after the reveal window to claim
