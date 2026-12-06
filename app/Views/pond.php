@@ -381,6 +381,7 @@ Alpine.data('pond', () => ({
                 // the same claim is already on its way (sent from here before, or the server's: no signature, so the same tx)
                 if (!/already in the mempool/i.test([e?.info, e?.message, JSON.stringify(e)].join(' '))) throw e;
             }
+            this.sound('claim');
             this.claimSent = { ...this.claimSent, [l.castBox]: true };
             store.set('claimSent', this.claimSent);
             await this.refresh();
