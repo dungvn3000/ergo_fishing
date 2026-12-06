@@ -38,11 +38,11 @@ $erg = static fn (int $n) => rtrim(rtrim(number_format($n / 1e9, 4, '.', ''), '0
         <table class="w-full mt-2">
             <thead><tr><th></th><th class="text-left">Fish</th><th class="text-right">Prize</th><th class="text-right">Earthworm</th><th class="text-right">Silver Shrimp</th><th class="text-right">Cricket</th><th class="text-right">Magic Bait</th></tr></thead>
             <tbody>
-                <tr><td class="w-10"><img data-sprite="ro" alt="" class="pixel max-w-none"></td><td>Perch</td><td class="text-right">0.15 ERG</td><td class="text-right">64.3%</td><td class="text-right">9.9%</td><td class="text-right">9.7%</td><td class="text-right">15.9%</td></tr>
-                <tr><td class="w-10"><img data-sprite="chep" alt="" class="pixel max-w-none"></td><td>Carp</td><td class="text-right">0.34 ERG</td><td class="text-right">—</td><td class="text-right">52.4%</td><td class="text-right">9.7%</td><td class="text-right">15.9%</td></tr>
-                <tr><td class="w-10"><img data-sprite="hoi" alt="" class="pixel max-w-none"></td><td>Salmon</td><td class="text-right">0.6 ERG</td><td class="text-right">—</td><td class="text-right">—</td><td class="text-right">40.3%</td><td class="text-right">15.9%</td></tr>
-                <tr><td class="w-10"><img data-sprite="rong" alt="" class="pixel max-w-none"></td><td>Dragon Fish</td><td class="text-right">5 ERG</td><td class="text-right">—</td><td class="text-right">—</td><td class="text-right">—</td><td class="text-right">6.2%</td></tr>
-                <tr><td class="w-10"><img data-sprite="ung" alt="" class="pixel max-w-none"></td><td>Old boot (miss)</td><td class="text-right">0</td><td class="text-right">35.7%</td><td class="text-right">37.7%</td><td class="text-right">40.3%</td><td class="text-right">46.0%</td></tr>
+                <tr><td class="w-12"><img data-sprite="ro" alt="" class="pixel max-w-none"></td><td>Perch</td><td class="text-right">0.15 ERG</td><td class="text-right">64.3%</td><td class="text-right">9.9%</td><td class="text-right">9.7%</td><td class="text-right">15.9%</td></tr>
+                <tr><td class="w-12"><img data-sprite="chep" alt="" class="pixel max-w-none"></td><td>Carp</td><td class="text-right">0.34 ERG</td><td class="text-right">—</td><td class="text-right">52.4%</td><td class="text-right">9.7%</td><td class="text-right">15.9%</td></tr>
+                <tr><td class="w-12"><img data-sprite="hoi" alt="" class="pixel max-w-none"></td><td>Salmon</td><td class="text-right">0.6 ERG</td><td class="text-right">—</td><td class="text-right">—</td><td class="text-right">40.3%</td><td class="text-right">15.9%</td></tr>
+                <tr><td class="w-12"><img data-sprite="rong" alt="" class="pixel max-w-none"></td><td>Dragon Fish</td><td class="text-right">5 ERG</td><td class="text-right">—</td><td class="text-right">—</td><td class="text-right">—</td><td class="text-right">6.2%</td></tr>
+                <tr><td class="w-12"><img data-sprite="ung" alt="" class="pixel max-w-none"></td><td>Old boot (miss)</td><td class="text-right">0</td><td class="text-right">35.7%</td><td class="text-right">37.7%</td><td class="text-right">40.3%</td><td class="text-right">46.0%</td></tr>
             </tbody>
         </table>
         <p class="mt-3">Example: a Magic Bait (0.5 ERG) that hooks the Dragon Fish pays 5 ERG; one that hooks a Perch pays only 0.15 ERG.
@@ -118,7 +118,7 @@ $erg = static fn (int $n) => rtrim(rtrim(number_format($n / 1e9, 4, '.', ''), '0
     <?= view('_footer') ?>
     <script type="module" {csp-script-nonce}>
     import { spriteURL } from "<?= asset('js/scene.js') ?>";
-    for (const el of document.querySelectorAll('img[data-sprite]')) el.src = spriteURL(el.dataset.sprite, 2);
+    for (const el of document.querySelectorAll('img[data-sprite]')) el.src = spriteURL(el.dataset.sprite, 1);
     </script>
 </main>
 </body>

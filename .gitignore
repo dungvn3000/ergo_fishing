@@ -133,3 +133,6 @@ node_modules/
 
 # ErgoFishing: the database holds player salts; the lock is per run
 /writable/fishing.*
+
+# Python bytecode (bin/sprites.py)
+__pycache__/

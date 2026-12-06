@@ -13,6 +13,8 @@ The contract computes the result from `hash(the line's own secret ++ the player'
 - `app/Controllers/Pond.php` + `app/Views/pond.php` + `public/js/fishing-tx.js`: the page and API (`/api/state`, `/api/casts`, `/api/salt`, `/api/box/<id>`). One line at a time; the basket shows 3 steps and tx links; the angler on the pond scene (`public/js/scene.js`) follows the player's state.
 - Pages `/rules` (rules, contract source), `/about` (learning ErgoScript, projects by the same author), `/sitemap.xml`. Every page shares
   `app/Views/_head.php` (SEO, Open Graph, JSON-LD); `public/img/banner.png` (1536×864) is the share image (`og:image`, `twitter:image`).
+- Sprites: `resources/sprites/sheet.png` + `sheet2.png` (made with NanoGPT from the banner) → `python3 bin/sprites.py` (needs Pillow) →
+  `public/js/sprites.js` (rows of 32-colour PICO-8 palette keys), drawn by `public/js/scene.js`.
 - `npm run test:e2e`: the real app + cron + the page's JS on ergo_php's fake node (needs a checkout of `../ergo_php`, or `ERGO_PHP_DIR`).
 
 Setup: `composer install`, `npm ci` (only for tests / building assets), configure `.env` from `env` (HOUSE_MNEMONIC, ERGO_NODE_URL with

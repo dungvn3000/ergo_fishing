@@ -1,157 +1,50 @@
 // The fishing scene: a 320x180 pixel canvas (scaled up by CSS, image-rendering: pixelated), drawn at 12 fps for a
 // chunky retro feel. Sunset sky, a pier with the angler, fish swimming, a crab and a bubbling clam on the bottom, the bobber. cast() throws the line, reel(kind)
 // makes the bobber bite and pulls up the catch (a boot on a miss). mode(m) follows the player between those: "rest" (no
-// line out: rod up, bobber hanging), "wait" (bobber afloat), "nibble" (the line is about to be opened: it twitches). PICO-8 palette.
-const P = {
-  k: "#000000", n: "#1d2b53", p: "#7e2553", g: "#008751", o: "#ab5236", d: "#5f574f", l: "#c2c3c7", w: "#fff1e8",
-  r: "#ff004d", y: "#ffa300", Y: "#ffec27", G: "#00e436", b: "#29adff", v: "#83769c", i: "#ff77a8", s: "#ffccaa",
-};
+// line out: rod up, bobber hanging), "wait" (bobber afloat), "nibble" (the line is about to be opened: it twitches).
+// Every sprite (fish, baits, angler, pier, bobber, crab, clam, weeds, rocks, clouds) comes from sprites.js (AI sheets,
+// see bin/sprites.py); the sky, the sun, the pines and the water are drawn here. PICO-8 palette.
+import { PAL as P, SPR } from "./sprites.js"; // P: 32-colour PICO-8 palette (base keys k n p g o d l w r y Y G b v i s)
 const W = 320, H = 180, SEA = 96; // water line
 
-// sprites: one string per row, '.' = transparent; a/b/f/e are recoloured per fish kind
-const FISH = [
-  "....aaaa....",
-  "f..aaaaaaa..",
-  "ff.aaaaaaea.",
-  ".faaaaaaaaaa",
-  "ff.bbbbbbba.",
-  "f..bbbbbbb..",
-  "....aaaa....",
-];
-const DRAGON = [
-  "......Y.Y.Y.....",
-  ".....aaaaaaa....",
-  "f...aaaaaaaaa...",
-  "ff.aaaaaaaaaea..",
-  "fffaaaaaaaaaaaaY",
-  "ff.bbbbbbbbbbaY.",
-  "f...bbbbbbbbb...",
-  ".....aaaaaaa....",
-  "......Y.Y.......",
-];
-const BOOT = [
-  "..dddd..",
-  "..dlld..",
-  "..dddd..",
-  "..oooo..",
-  "..oooo..",
-  "..ooooooo.",
-  ".ooooooooo",
-  ".kkkkkkkkk",
-];
-// the crab scuttles sideways on the bottom (two leg frames); the clam opens and lets out oxygen bubbles
-const CRAB = [[
-  "rr.....rr",
-  "r.k...k.r",
-  ".rrrrrrr.",
-  "rrrrrrrrr",
-  ".o.o.o.o.",
-], [
-  "rr.....rr",
-  "r.k...k.r",
-  ".rrrrrrr.",
-  "rrrrrrrrr",
-  "o.o.o.o.o",
-]];
-const CLAM_SHUT = [
-  "..vvvvv..",
-  ".vlvlvlv.",
-  "vvvvvvvvv",
-  ".ddddddd.",
-];
-const CLAM_OPEN = [
-  "..vvvvv..",
-  ".vlvlvlv.",
-  "vvvvvvvvv",
-  ".i.....i.",
-  ".iiiwiii.",
-  "vvvvvvvvv",
-  ".ddddddd.",
-];
-const ANGLER = [
-  "....yyyyyy....",
-  "...yyyyyyyy...",
-  "..YYYYYYYYYY..",
-  ".....ssss.....",
-  ".....skss.....",
-  "......ss......",
-  "....rrrrrr....",
-  "...rrrrrrrrss.",
-  "...rr.rrrr....",
-  "...rr.rrrr....",
-  "....nnnnnnnnn.",
-  "....nnnnnnnnn.",
-  "...........nn.",
-  "...........kk.",
-];
-// the four baits, smallest first: earthworm, silver shrimp, cricket, the magic bait
-const WORM = [
-  "...iii..........",
-  "..ippppi........",
-  ".ip....pi....ii.",
-  ".i......pi..ipki",
-  "..........ppp...",
-];
-const SHRIMP = [
-  "..........ll",
-  "...sssss.l..",
-  "..sswwwssl..",
-  ".sswsssswsk.",
-  "ss.sssssss..",
-  "s...s.s.s...",
-  ".ss.........",
-];
-const CRICKET = [
-  "kk..........",
-  "..k.......k.",
-  "...k....kk..",
-  "..ddddddoe..",
-  ".doooooooodk",
-  ".dooooooood.",
-  "..k.k..k.k..",
-  ".k..k...k.k.",
-];
-const MAGIC = [
-  "....Y....",
-  "..y.Y.y..",
-  "...yYy...",
-  "YYYYwYYYY",
-  "...yYy...",
-  "..y.Y.y..",
-  "....Y....",
-];
+// the crab scuttles sideways on the sand (two leg frames); the clam opens and lets out oxygen bubbles
+const CRAB = [SPR.crab.rows, SPR.crab2.rows], CLAM_SHUT = SPR.clam.rows, CLAM_OPEN = SPR.clamOpen.rows, BOB = SPR.bobber.rows;
+// rows2: the second swim frame
 export const KINDS = {
-  ro: { rows: FISH, map: { a: "g", b: "G", f: "n", e: "k" }, name: "Perch" },
-  chep: { rows: FISH, map: { a: "y", b: "Y", f: "o", e: "k" }, name: "Carp" },
-  hoi: { rows: FISH, map: { a: "i", b: "s", f: "p", e: "k" }, name: "Salmon" },
-  rong: { rows: DRAGON, map: { a: "r", b: "Y", f: "y", e: "k" }, name: "Dragon Fish" },
-  ung: { rows: BOOT, map: {}, name: "Old boot" },
-  giun: { rows: WORM, map: {}, name: "Earthworm" },
-  tep: { rows: SHRIMP, map: {}, name: "Silver Shrimp" },
-  de: { rows: CRICKET, map: { k: "l", d: "o", o: "y", e: "k" }, name: "Cricket" },
-  than: { rows: MAGIC, map: {}, name: "Magic Bait" },
+  ro: { rows: SPR.ro.rows, rows2: SPR.ro2.rows, name: "Perch" },
+  chep: { rows: SPR.chep.rows, rows2: SPR.chep2.rows, name: "Carp" },
+  hoi: { rows: SPR.hoi.rows, rows2: SPR.hoi2.rows, name: "Salmon" },
+  rong: { rows: SPR.rong.rows, rows2: SPR.rong2.rows, name: "Dragon Fish" },
+  ung: { rows: SPR.ung.rows, name: "Old boot" },
+  giun: { rows: SPR.giun.rows, name: "Earthworm" },
+  tep: { rows: SPR.tep.rows, name: "Silver Shrimp" },
+  de: { rows: SPR.de.rows, name: "Cricket" },
+  than: { rows: SPR.than.rows, name: "Magic Bait" },
 };
+const size = (rows) => [Math.max(...rows.map((r) => r.length)), rows.length];
 
-function sprite(ctx, rows, x, y, map = {}, flip = false) {
+// sway(j): extra x offset of row j (weeds bending)
+function sprite(ctx, rows, x, y, map = {}, flip = false, sway = null) {
   const w = Math.max(...rows.map((r) => r.length));
   rows.forEach((row, j) => {
+    const dx = sway ? sway(j) : 0;
     for (let i = 0; i < row.length; i++) {
       const c = row[i];
       if (c === ".") continue;
       ctx.fillStyle = P[map[c] ?? c];
-      ctx.fillRect(Math.round(x + (flip ? w - 1 - i : i)), Math.round(y + j), 1, 1);
+      ctx.fillRect(Math.round(x + dx + (flip ? w - 1 - i : i)), Math.round(y + j), 1, 1);
     }
   });
 }
 
 /** A sprite as a PNG data URL, `scale` px per pixel: for the fish guide and the catch list. */
 export function spriteURL(kind, scale = 4) {
-  const k = KINDS[kind], w = Math.max(...k.rows.map((r) => r.length)), h = k.rows.length;
+  const k = KINDS[kind], [w, h] = size(k.rows);
   const c = document.createElement("canvas");
   c.width = w * scale; c.height = h * scale;
   const ctx = c.getContext("2d");
   ctx.scale(scale, scale);
-  sprite(ctx, k.rows, 0, 0, k.map);
+  sprite(ctx, k.rows, 0, 0);
   return c.toDataURL();
 }
 
@@ -164,69 +57,95 @@ export function createScene(canvas) {
   canvas.width = W; canvas.height = H;
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const stars = Array.from({ length: 24 }, () => [Math.floor(rnd() * W), Math.floor(rnd() * 30)]);
-  const clouds = [[30, 18, 34], [150, 30, 26], [250, 12, 40]];
-  const kinds = ["ro", "ro", "ro", "chep", "chep", "chep", "hoi", "hoi", "rong"];
-  const fish = kinds.map((k, n) => ({ k, x: rnd() * W, y: SEA + 22 + rnd() * 56, v: (0.4 + rnd() * 0.6) * (n % 2 ? 1 : -1), ph: rnd() * 6 }));
+  const clouds = [[30, 10], [150, 24], [250, 6]];
+  const weeds = [12, 64, 122, 196, 258, 300], rocks = [40, 168, 236];
+  // fewer, bigger fish than before; each swims within the water above the bottom
+  const kinds = ["ro", "ro", "chep", "chep", "hoi", "hoi", "rong"];
+  const fish = kinds.map((k, n) => {
+    const h = KINDS[k].rows.length;
+    return { k, x: rnd() * W, y: SEA + 16 + rnd() * (H - SEA - 30 - h), v: (0.4 + rnd() * 0.6) * (n % 2 ? 1 : -1), ph: rnd() * 6 };
+  });
+  // the angler's pose: rest (line in, bobber hanging), wait (rod raised, line out), pull (bite and reel)
+  const ANG = { x: 54, y: SEA - 11 }; // the stool on the pier deck (top at SEA - 12)
   const crab = { x: 160, v: 0.6 }, clamX = 26, bubbles = [];
-  const rod = { x: 92, y: 52 };      // rod tip: lowered over the water while fishing, raised at rest
+  const rod = { x: 0, y: 0 };        // rod tip of the current pose, set every frame
   const spot = { x: 214, y: SEA + 2 }; // where the bobber rests
   let t = 0, act = { kind: "idle", t: 0 }, catchKind = null, onDone = null, mode = "rest";
 
+  // the sun and the pines, fixed: the sun sits half below the horizon like on the banner
+  const SUN = { x: 236, y: SEA - 4, r: 24 };
+  const pines = [];
+  for (let x = -4; x < W + 8; x += 5 + Math.floor(rnd() * 5)) if (x < SUN.x - SUN.r - 6 || x > SUN.x + SUN.r + 8) pines.push([x, 7 + Math.floor(rnd() * 12)]);
+
   function sky() {
-    // dithered sunset bands
-    const bands = ["n", "p", "r", "y", "Y"], bh = 18;
-    bands.forEach((c, i) => {
-      ctx.fillStyle = P[c]; ctx.fillRect(0, i * bh, W, bh);
-      if (i < bands.length - 1) { // checker transition into the next band
-        ctx.fillStyle = P[bands[i + 1]];
-        for (let x = 0; x < W; x++) for (let y = i * bh + bh - 4; y < i * bh + bh; y++) if ((x + y) % 2 === 0 && y % 4 >= 2) ctx.fillRect(x, y, 1, 1);
+    // sunset bands, top to bottom, each dithered into the next
+    const bands = [["n", 20], ["2", 16], ["p", 16], ["8", 14], ["i", 12], ["E", 10], ["F", SEA]];
+    let y0 = 0;
+    bands.forEach(([c, h], n) => {
+      ctx.fillStyle = P[c]; ctx.fillRect(0, y0, W, h);
+      const next = bands[n + 1];
+      if (next) {
+        ctx.fillStyle = P[next[0]];
+        for (let y = y0 + h - 4; y < y0 + h; y++) for (let x = (y % 2); x < W; x += 2) if (y >= y0 + h - 2 || x % 4 < 2) ctx.fillRect(x, y, 1, 1);
       }
+      y0 += h;
     });
-    ctx.fillStyle = P.Y; ctx.fillRect(0, 90, W, SEA - 90);
     ctx.fillStyle = P.w; for (const [x, y] of stars) if ((x + Math.floor(t / 6)) % 5) ctx.fillRect(x, y, 1, 1);
-    // sun sitting on the horizon
-    ctx.fillStyle = P.w;
-    for (let dy = -16; dy <= 0; dy++) { const hw = Math.floor(Math.sqrt(16 * 16 - dy * dy)); ctx.fillRect(250 - hw, SEA + dy - 1, hw * 2, 1); }
-    // clouds drifting
-    ctx.fillStyle = P.i;
-    for (const [cx, cy, cw] of clouds) {
-      const x = ((cx + t * 0.15) % (W + 60)) - 40;
-      ctx.fillRect(x, cy, cw, 3); ctx.fillRect(x + 5, cy - 3, cw - 14, 3); ctx.fillRect(x + 10, cy - 5, cw / 3, 2);
+    // striped sun: yellow on top to orange at the bottom, the sky showing through gaps that widen downwards
+    for (let dy = -SUN.r; dy < SEA - SUN.y; dy++) {
+      const y = SUN.y + dy, hw = Math.floor(Math.sqrt(SUN.r * SUN.r - dy * dy));
+      if (dy > -17 && (dy + 17) % 5 < Math.min(3, 1 + Math.floor((dy + 17) / 6))) continue; // a gap, wider lower down
+      ctx.fillStyle = P[dy < -14 ? "Y" : dy < -4 ? "y" : "9"];
+      ctx.fillRect(SUN.x - hw, y, hw * 2, 1);
     }
-    // far hills
-    ctx.fillStyle = P.p;
-    for (let x = 0; x < W; x++) { const h = 8 + Math.round(5 * Math.sin(x / 23) + 3 * Math.sin(x / 9)); if (x < 200 || x > 290) ctx.fillRect(x, SEA - h, 1, h); }
+    // clouds drifting
+    for (const [cx, cy] of clouds) sprite(ctx, SPR.cloud.rows, ((cx + t * 0.15) % (W + 60)) - 40, cy);
+    // pine treeline on the horizon
+    ctx.fillStyle = P["1"];
+    ctx.fillRect(0, SEA - 3, W, 3);
+    // each pine: tiers of needles, every tier a little wider than the one above
+    for (const [px, h] of pines) for (let j = 0; j < h; j++) { const hw = Math.max(0, Math.floor(j / 4) + (j % 4) - 1); ctx.fillRect(px - hw, SEA - h + j, hw * 2 + 1, 1); }
   }
 
   function water() {
-    ctx.fillStyle = P.b; ctx.fillRect(0, SEA, W, 14);
-    ctx.fillStyle = P.n; ctx.fillRect(0, SEA + 14, W, H - SEA - 14);
-    ctx.fillStyle = P.b; // dither from the light surface into the deep
-    for (let y = SEA + 14; y < SEA + 26; y++) for (let x = (y % 2); x < W; x += 2) if ((y - SEA) % 3 !== 0 || x % 4 === 0) if (y < SEA + 20 || (x + y) % 4 === 0) ctx.fillRect(x, y, 1, 1);
-    // sun glitter on the water
-    ctx.fillStyle = P.Y;
-    for (let y = SEA + 1; y < SEA + 30; y += 3) { const w = 20 - (y - SEA) / 2; const off = Math.round(Math.sin(t / 3 + y) * 3); ctx.fillRect(250 - w / 2 + off, y, w, 1); }
-    // wave crests
-    ctx.fillStyle = P.w;
-    for (let x = 0; x < W; x += 12) { const y = SEA + 3 + ((Math.floor(x / 12) + Math.floor(t / 4)) % 3) * 3; ctx.fillRect((x + Math.floor(t / 2)) % W, y, 4, 1); }
-    // weeds and pebbles on the bottom
-    for (let x = 6; x < W; x += 17) {
-      ctx.fillStyle = P.g;
-      for (let j = 0; j < 10; j++) ctx.fillRect(x + Math.round(Math.sin(t / 5 + j / 2 + x) * 1.5), H - j, 1, 1);
-      ctx.fillStyle = P.d; ctx.fillRect(x + 7, H - 2, 3, 2);
+    const LAKE = 12; // the lake's surface band: the sky mirrored, then the bright waterline
+    ctx.fillStyle = P.p; ctx.fillRect(0, SEA, W, LAKE);
+    ctx.fillStyle = P["2"]; for (let y = SEA + 1; y < SEA + LAKE; y += 3) for (let x = (y % 2) * 3; x < W; x += 6) ctx.fillRect(x, y, 3, 1);
+    // sun glitter: striped, shrinking and shimmering with depth
+    for (let y = SEA; y < SEA + LAKE; y += 2) {
+      const w = SUN.r * 2 - (y - SEA) * 3, off = Math.round(Math.sin(t / 3 + y) * 2);
+      ctx.fillStyle = P[(y - SEA) % 4 ? "y" : "Y"]; ctx.fillRect(SUN.x - w / 2 + off, y, w, 1);
     }
+    // wave crests
+    ctx.fillStyle = P.F;
+    for (let x = 0; x < W; x += 14) { const y = SEA + 2 + ((Math.floor(x / 14) + Math.floor(t / 4)) % 3) * 3; ctx.fillRect((x + Math.floor(t / 2)) % W, y, 4, 1); }
+    ctx.fillStyle = P.b; ctx.fillRect(0, SEA + LAKE, W, 1);
+    ctx.fillStyle = P.C; ctx.fillRect(0, SEA + LAKE + 1, W, 1);
+    // under water: deep blue, light rays slanting down from the sun
+    ctx.fillStyle = P.n; ctx.fillRect(0, SEA + LAKE + 2, W, H - SEA - LAKE - 2);
+    ctx.fillStyle = P.C;
+    for (let k = 0; k < 6; k++) {
+      const x0 = SUN.x - 70 + k * 26 + Math.round(Math.sin(t / 20 + k) * 3);
+      for (let y = SEA + LAKE + 2; y < H - 20; y++) if ((y + k) % 3 === 0) { const x = x0 + Math.round((y - SEA) * (k - 2.5) / 6); if ((x + y) % 2) ctx.fillRect(x, y, 2, 1); }
+    }
+    // a sandy bottom with pebbles
+    ctx.fillStyle = P.y; ctx.fillRect(0, H - 4, W, 4);
+    ctx.fillStyle = P.o; for (let x = 0; x < W; x += 3) ctx.fillRect(x + (x % 7 === 0 ? 1 : 0), H - 4 + (x % 2) * 2, 1, 1);
+    ctx.fillStyle = P.d; for (let x = 5; x < W; x += 11) ctx.fillRect(x, H - 3, 2, 1);
+    // weeds swaying (more at the tips), rocks on the sand
+    const [, wh] = size(SPR.weed.rows), [, rh] = size(SPR.rock.rows);
+    for (const x of weeds) sprite(ctx, SPR.weed.rows, x, H - 2 - wh, {}, false, (j) => Math.round(Math.sin(t / 5 + x) * 1.5 * (1 - j / wh)));
+    for (const x of rocks) sprite(ctx, SPR.rock.rows, x, H - 2 - rh);
   }
 
   function pier() {
-    ctx.fillStyle = P.o; ctx.fillRect(0, SEA - 10, 104, 6);
-    ctx.fillStyle = P.k; for (let x = 0; x < 104; x += 8) ctx.fillRect(x, SEA - 10, 1, 6);
-    ctx.fillRect(0, SEA - 4, 104, 1);
-    for (const x of [8, 48, 96]) { ctx.fillStyle = P.o; ctx.fillRect(x, SEA - 4, 4, 28); ctx.fillStyle = P.k; ctx.fillRect(x + 3, SEA - 4, 1, 28); }
-    sprite(ctx, ANGLER, 62, SEA - 24);
-    // rod: from the hands to the tip
-    ctx.fillStyle = P.o;
-    const hx = 73, hy = SEA - 17;
-    for (let i = 0; i <= 24; i++) ctx.fillRect(Math.round(hx + (rod.x - hx) * i / 24), Math.round(hy + (rod.y - hy) * i / 24), 1, 1);
+    // the AI pier is 142 px long: shifted left so about 120 px show; its deck top sits at SEA - 12
+    sprite(ctx, SPR.pier.rows, -20, SEA - 12);
+  }
+  function angler(pose) {
+    const s = SPR[pose], [, h] = size(s.rows), x = ANG.x, y = ANG.y - h;
+    sprite(ctx, s.rows, x, y);
+    rod.x = x + s.tip[0]; rod.y = y + s.tip[1];
   }
 
   function line(bx, by, sag) {
@@ -236,11 +155,7 @@ export function createScene(canvas) {
       ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
     }
   }
-  function bobber(x, y) {
-    ctx.fillStyle = P.r; ctx.fillRect(x - 1, y - 3, 3, 2);
-    ctx.fillStyle = P.w; ctx.fillRect(x - 1, y - 1, 3, 2);
-    ctx.fillStyle = P.k; ctx.fillRect(x, y - 5, 1, 2);
-  }
+  function bobber(x, y) { sprite(ctx, BOB, x - 2, y - BOB.length + 2); }
   function ripple(x, y, r) {
     ctx.fillStyle = P.w;
     for (let a = 0; a < 16; a++) ctx.fillRect(Math.round(x + Math.cos(a / 16 * 6.283) * r), Math.round(y + Math.sin(a / 16 * 6.283) * r / 3), 1, 1);
@@ -249,12 +164,12 @@ export function createScene(canvas) {
   function bottom() {
     // crab: walks a while, stops a while, turns at the ends; legs move only while walking
     const walking = t % 90 < 60;
-    if (walking) { crab.x += crab.v; if (crab.x < 110 || crab.x > W - 14) crab.v = -crab.v; }
-    sprite(ctx, CRAB[walking ? Math.floor(t / 2) % 2 : 0], crab.x, H - 7);
+    if (walking) { crab.x += crab.v; if (crab.x < 110 || crab.x > W - 18) crab.v = -crab.v; }
+    sprite(ctx, CRAB[walking ? Math.floor(t / 2) % 2 : 0], crab.x, H - 2 - CRAB[0].length);
     // clam: open for a moment every 6 s, a bubble every few frames while open
     const open = t % 72 < 30, rows = open ? CLAM_OPEN : CLAM_SHUT;
-    sprite(ctx, rows, clamX, H - rows.length - 1);
-    if (open && t % 5 === 0) bubbles.push({ x: clamX + 4, y: H - 8, r: rnd() < 0.4 ? 2 : 1, ph: rnd() * 6 });
+    sprite(ctx, rows, clamX + (CLAM_SHUT[0].length - rows[0].length) / 2, H - 2 - rows.length);
+    if (open && t % 5 === 0) bubbles.push({ x: clamX + 7, y: H - 12, r: rnd() < 0.4 ? 2 : 1, ph: rnd() * 6 });
     for (let n = bubbles.length - 1; n >= 0; n--) {
       const b = bubbles[n];
       b.y -= 0.8;
@@ -269,8 +184,9 @@ export function createScene(canvas) {
   function swimmers() {
     for (const f of fish) {
       f.x += f.v; if (f.x > W + 20) f.x = -20; if (f.x < -20) f.x = W + 20;
-      const k = KINDS[f.k];
-      sprite(ctx, k.rows, f.x, f.y + Math.sin(t / 4 + f.ph) * 1.5, k.map, f.v < 0);
+      // two swim frames, centred on each other (they differ by a pixel or two)
+      const k = KINDS[f.k], rows = Math.floor(t / 4 + f.ph) % 2 ? k.rows2 : k.rows, [w, h] = size(rows), [w0, h0] = size(k.rows);
+      sprite(ctx, rows, f.x - (w - w0) / 2, f.y - (h - h0) / 2 + Math.sin(t / 4 + f.ph) * 1.5, {}, f.v < 0);
     }
   }
 
@@ -278,11 +194,11 @@ export function createScene(canvas) {
     t++;
     const a = act; a.t++;
     const resting = a.kind === "idle" && mode === "rest";
-    rod.x = resting ? 86 : 92; rod.y = resting ? 40 : 52;
     sky(); water(); bottom(); swimmers(); pier();
+    angler(resting ? "rest" : a.kind === "bite" || a.kind === "reel" ? "pull" : "wait");
     if (resting) { // line reeled in: the bobber swings under the raised rod tip
       const sw = Math.round(Math.sin(t / 5) * 2);
-      line(rod.x + sw, rod.y + 14, 0); bobber(rod.x + sw, rod.y + 16);
+      line(rod.x + sw, rod.y + 8, 0); bobber(rod.x + sw, rod.y + 10);
     } else if (a.kind === "idle") {
       // afloat; while nibbling, a short twitch every second and a half
       const nib = mode === "nibble" && t % 18 < 4, by = spot.y + (nib ? (t % 2 ? 2 : 1) : Math.round(Math.sin(t / 3)));
@@ -300,7 +216,7 @@ export function createScene(canvas) {
       const u = Math.min(1, a.t / 16), k = KINDS[catchKind];
       const x = spot.x + (rod.x - spot.x) * u, y = spot.y + (rod.y + 4 - spot.y) * u - Math.sin(u * Math.PI) * 30;
       line(x, y, 0);
-      sprite(ctx, k.rows, x - 6, y, k.map, true);
+      sprite(ctx, k.rows, x - 4, y, {}, true); // hangs from the line, out to the right of the angler
       if (u === 1 && a.t > 34) done();
       if (u === 1 && catchKind === "rong") sparkle(x, y); // the dragon shines
     }

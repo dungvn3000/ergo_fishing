@@ -87,7 +87,7 @@
                                 <button type="button" class="lure" :class="bait === b.bait && 'lure-on'" :disabled="!b.open" @click="bait = b.bait" :aria-pressed="bait === b.bait">
                                     <span class="lure-name" x-text="b.title"></span>
                                     <span class="lure-bait" x-text="fmt(b.bait / 1e9) + ' ERG'"></span>
-                                    <img :src="img(b.sprite, 4)" alt="" class="pixel mx-auto my-1 h-9 w-auto">
+                                    <img :src="img(b.sprite, 2)" alt="" class="pixel mx-auto my-1 max-h-9 max-w-full">
                                     <span class="lure-v" x-text="'up to ' + fmt(b.top / 1e9) + ' ERG'"></span>
                                     <span class="lure-s" x-show="!b.open">not open</span>
                                 </button>
@@ -139,7 +139,7 @@
             </template>
             <template x-for="l in mine.lines || []" :key="l.castBox">
                 <li class="row">
-                    <span class="row-ic"><template x-if="fish(l)"><img :src="img(fish(l), 2)" alt="" class="pixel"></template><template x-if="!fish(l)"><span class="bob"></span></template></span>
+                    <span class="row-ic"><template x-if="fish(l)"><img :src="img(fish(l), 1)" alt="" class="pixel"></template><template x-if="!fish(l)"><span class="bob"></span></template></span>
                     <span class="flex-1">
                         <b x-text="baitName(l.bait)"></b> · <span x-text="status(l)"></span>
                         <!-- every step's tx, so the player can follow the line on the explorer -->
@@ -190,8 +190,8 @@ Alpine.data('pond', () => ({
     scene: null, queue: Promise.resolve(), castAt: 0, claimSent: {},
     // one row per fish, one column per bait: odds from contracts/revealed.es
     // header: the bait's sprite and price (its name in the tooltip), short enough for four columns
-    guideBaits: Object.keys(BAITS).map((b, i) => ({ name: BAIT_NAMES[b], price: String(Number(b) / 1e9), img: img(BAIT_SPRITES[i], 2) })),
-    guide: FISH.map((f, i) => ({ img: img(f.kind, 2), name: KINDS[f.kind].name, prize: f.prize,
+    guideBaits: Object.keys(BAITS).map((b, i) => ({ name: BAIT_NAMES[b], price: String(Number(b) / 1e9), img: img(BAIT_SPRITES[i], 1) })),
+    guide: FISH.map((f, i) => ({ img: img(f.kind, 1), name: KINDS[f.kind].name, prize: f.prize,
         odds: Object.keys(BAITS).map((b) => { const p = oddsOf(Number(b))[i]; return p ? (p * 100).toFixed(1) + '%' : '—'; }) })),
 
     async init() {
@@ -266,10 +266,10 @@ Alpine.data('pond', () => ({
             const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
             await new Promise((done) => {
                 this.banner = m ? {
-                    win: true, img: img(f, 6), title: 'CONGRATS!', fish: `${KINDS[f].name} on the hook!`, msg: pick(CHEERS[f]),
+                    win: true, img: img(f, 4), title: 'CONGRATS!', fish: `${KINDS[f].name} on the hook!`, msg: pick(CHEERS[f]),
                     sub: `+${this.fmt(this.net(m) / 1e9)} ERG to your wallet (after a ${this.fmt((this.s.rules?.claimFee ?? 1100000) / 1e9)} fee)`, done,
                 } : {
-                    win: false, img: img(f, 6), title: 'SO CLOSE...', fish: 'Just an old boot', msg: pick(COMFORTS),
+                    win: false, img: img(f, 4), title: 'SO CLOSE...', fish: 'Just an old boot', msg: pick(COMFORTS),
                     sub: `Lost ${this.baitName(l.bait)}`, done,
                 };
                 this.$nextTick(() => this.$refs.catch.showModal());
