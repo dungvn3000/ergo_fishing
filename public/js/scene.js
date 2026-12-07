@@ -1,7 +1,8 @@
 // The fishing scene: a 320x180 pixel canvas (scaled up by CSS, image-rendering: pixelated), drawn at 12 fps for a
 // chunky retro feel. Sunset sky, a pier with the angler, fish swimming, a crab and a bubbling clam on the bottom, the bobber. cast() throws the line, caught(kind)
 // puts a fish in the bucket (the catch dialog shows it, no animation). mode(m) follows the player between those: "rest" (no
-// line out: rod up, bobber hanging), "wait" (bobber afloat), "nibble" (the line is about to be opened: it twitches).
+// line out: rod up, bobber hanging), "wait" (bobber afloat), "nibble" (the line is about to be opened: it twitches,
+// calling onTwitch at each twitch).
 // Every sprite (fish, baits, angler, pier, bobber, crab, clam, weeds, rocks, boot, clouds) comes from sprites.js (AI sheets,
 // see bin/sprites.py); the sky, the sun, the pines and the water are drawn here. PICO-8 palette.
 import { PAL as P, SPR } from "./sprites.js"; // P: 32-colour PICO-8 palette (base keys k n p g o d l w r y Y G b v i s)
@@ -52,7 +53,7 @@ export function spriteURL(kind, scale = 4) {
 let seed = 7;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-export function createScene(canvas) {
+export function createScene(canvas, { onTwitch } = {}) {
   const ctx = canvas.getContext("2d");
   canvas.width = W; canvas.height = H;
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -213,6 +214,7 @@ export function createScene(canvas) {
   function frame() {
     t++;
     const a = act; a.t++;
+    if (mode === "nibble" && t % 18 === 0) onTwitch?.(); // in step with the twitch below: the page plays its sound
     const resting = a.kind === "idle" && mode === "rest";
     sky(); water(); bottom(); swimmers(); pier(); gear();
     angler(resting ? "rest" : "wait");

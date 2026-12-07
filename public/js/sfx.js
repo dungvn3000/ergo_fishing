@@ -66,6 +66,20 @@ export const sfx = {
         tone(700, 1.15, 0.18, { gain: 0.3, to: 160 });
         whoosh(1.15, 0.25, 1200, 400, 0.35);
     },
+    // waiting for a bite: the bobber dips, a quiet water plip, a little different each time
+    wait() {
+        const f = 480 + Math.random() * 160;
+        tone(f, 0, 0.09, { gain: 0.07, to: f * 1.6 });
+        whoosh(0.02, 0.3, 700, 250, 0.08);
+    },
+    // the bobber twitches, a bite is coming: two quick jerks on the water over a low heartbeat
+    nibble() {
+        tone(70, 0, 0.14, { gain: 0.35, to: 50 });
+        tone(65, 0.2, 0.12, { gain: 0.25, to: 45 });
+        tone(620, 0.02, 0.05, { gain: 0.06, to: 900 });
+        tone(680, 0.17, 0.05, { gain: 0.06, to: 1000 });
+        whoosh(0.03, 0.18, 900, 400, 0.07);
+    },
     win() {
         [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.35 + i * 0.1, 0.35, { type: 'triangle', gain: 0.15 }));
     },

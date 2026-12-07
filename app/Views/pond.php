@@ -172,7 +172,7 @@
 import Alpine from "alpinejs";
 import { baitTx, spendTx, claimTx, revealedOf, newSalt, saltHashOf, prizeOf, fishOf, topOf, oddsOf, BAITS, BAIT_NAMES, FISH, UNIT } from "<?= asset('js/fishing-tx.js') ?>";
 import { createScene, spriteURL, KINDS } from "<?= asset('js/scene.js') ?>";
-import { play, unlock } from "<?= asset('js/sfx.js') ?>";
+import { play, unlock, state } from "<?= asset('js/sfx.js') ?>";
 
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(`fishing.${k}`) ?? 'null') ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(`fishing.${k}`, JSON.stringify(v)); } catch {} } };
 const plain = (o) => JSON.parse(JSON.stringify(o)); // Alpine proxies cannot cross Nautilus' postMessage
@@ -206,11 +206,14 @@ Alpine.data('pond', () => ({
         odds: Object.keys(BAITS).map((b) => { const p = oddsOf(Number(b))[i]; return p ? (p * 100).toFixed(1) + '%' : '—'; }) })),
 
     async init() {
-        this.scene = createScene(this.$refs.scene);
+        this.scene = createScene(this.$refs.scene, { onTwitch: () => this.muted || state() !== 'running' || this.sound('nibble') });
         await this.refresh();
         for (let i = 0; i < 30 && !window.ergoConnector?.nautilus; i++) await new Promise((r) => setTimeout(r, 100));
         if (store.get('connected')) await this.connect();
         setInterval(() => this.refresh(), 20000);
+        // while waiting, a soft bobber plip every few seconds tells the player it is still fishing (nibble has its own sound); only once audio
+        // is already unlocked (no console warning every 4 s), and not in a background tab
+        setInterval(() => { if (this.address && this.stage() === 'wait' && !document.hidden && state() === 'running') this.sound('wait'); }, 4000);
         // the browser asks before leaving while a salt has not reached the server yet
         addEventListener('beforeunload', (e) => { if (this.unsent()) e.preventDefault(); });
     },
