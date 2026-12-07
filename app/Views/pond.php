@@ -287,6 +287,7 @@ Alpine.data('pond', () => ({
         this.queue = this.queue.then(async () => {
             this.sound(m ? 'win' : 'lose');
             this.scene.caught(f);
+            this.scene.mode('rest'); // the line is out of the water: the bobber stops twitching, and its reel tick with it
             const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
             await new Promise((done) => {
                 this.banner = m ? {

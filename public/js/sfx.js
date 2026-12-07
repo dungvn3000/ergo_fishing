@@ -118,7 +118,7 @@ export const sfx = {
         g.gain.linearRampToValueAtTime(0, t + 1.05);
         src.stop(t + 1.05);
         stopThrash();
-        thrashing = sample(thrash, { at: 0.9, loop: true });
+        thrashing = sample(thrash, { at: 0.9, loop: true, gain: 0.5 });
         [523, 659, 784, 1047].forEach((f, i) => tone(f, 2.0 + i * 0.1, 0.35, { type: 'triangle', gain: 0.15 }));
     },
     // prize collected: one gold coin drops, a single long shimmering "keng"
