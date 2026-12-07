@@ -50,6 +50,8 @@
         <!-- opens the rod dialog; while a line is out it just says so -->
         <button type="button" class="px-btn px-btn-go stage-cta" :class="address && stage() !== 'rest' && 'stage-cta-top'" @click="$refs.rod.showModal()" :disabled="!!address && stage() !== 'rest'"
             ><span class="bob" x-show="address && stage() !== 'rest'" aria-hidden="true"></span><span x-text="!address ? 'CONNECT WALLET' : stage() === 'rest' ? 'CAST A LINE' : 'FISHING…' + waitText()"></span></button>
+        <!-- after a reload the browser keeps sound off until a click on the page: say so while a line is out -->
+        <button type="button" class="px-btn px-btn-sm stage-cta" x-show="soundBlocked" x-cloak @click="unlock()"><?= icon('volume', 'w-4 h-4 inline') ?> TAP FOR SOUND</button>
     </section>
 
     <!-- the catch: congratulations on a fish, comfort on a boot; one at a time, the next waits until this one closes -->
@@ -197,7 +199,7 @@ const imgs = {};
 const img = (m, s = 3) => (imgs[`${m}:${s}`] ??= spriteURL(m, s));
 
 Alpine.data('pond', () => ({
-    s: {}, mine: {}, address: '', bait: UNIT, busy: false, error: '', muted: store.get('muted', false), banner: null,
+    s: {}, mine: {}, address: '', bait: UNIT, busy: false, error: '', muted: store.get('muted', false), soundBlocked: false, banner: null,
     scene: null, queue: Promise.resolve(), castAt: 0, shown: {}, claimSent: store.get('claimSent', {}), // kept: a reload must not offer the claim again
     // one row per fish, one column per bait: odds from contracts/revealed.es
     // header: the bait's sprite and price (its name in the tooltip), short enough for four columns
@@ -212,11 +214,16 @@ Alpine.data('pond', () => ({
         if (store.get('connected')) await this.connect();
         setInterval(() => this.refresh(), 20000);
         // the lake plays quietly while a line is out (not muted, not in a background tab), so the player hears it is still fishing
-        setInterval(() => ambience(!!this.address && this.stage() !== 'rest' && !this.muted && !document.hidden), 1000);
+        setInterval(() => {
+            const out = !!this.address && this.stage() !== 'rest' && !this.muted && !document.hidden;
+            if (out && state() === 'none') unlock().catch(() => {}); // the browser may allow it (sound used here before); if not, the button asks
+            this.soundBlocked = out && state() !== 'running';
+            ambience(out);
+        }, 1000);
         // the browser asks before leaving while a salt has not reached the server yet
         addEventListener('beforeunload', (e) => { if (this.unsent()) e.preventDefault(); });
     },
-    img, stopThrash,
+    img, stopThrash, unlock,
     fmt(x) { return Number(x).toLocaleString('en', { maximumFractionDigits: 4 }); },
     erg(n) { return n == null ? '…' : (Number(n) / 1e9).toLocaleString('en', { maximumFractionDigits: 9 }); },
     ergShort(n) { return n == null ? '…' : (Math.floor(Number(n) / 1e7) / 100).toLocaleString('en', { maximumFractionDigits: 2 }); },
