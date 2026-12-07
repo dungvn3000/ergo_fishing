@@ -54,7 +54,7 @@
 
     <!-- the catch: congratulations on a fish, comfort on a boot; one at a time, the next waits until this one closes -->
     <dialog x-ref="catch" class="catch" :class="banner?.win ? 'catch-win' : 'catch-lose'" aria-labelledby="catch-t"
-        @close="banner?.done?.()" @click.self="$refs.catch.close()">
+        @close="stopThrash(); banner?.done?.()" @click.self="$refs.catch.close()">
         <button type="button" class="px-btn px-btn-sm catch-x" @click="$refs.catch.close()" aria-label="Close" autofocus><?= icon('x', 'w-4 h-4') ?></button>
         <img :src="banner?.img" alt="" class="banner-img" @load="$el.style.width = $el.naturalWidth * 3 + 'px'">
         <h2 id="catch-t" class="banner-t" x-text="banner?.title"></h2>
@@ -172,7 +172,7 @@
 import Alpine from "alpinejs";
 import { baitTx, spendTx, claimTx, revealedOf, newSalt, saltHashOf, prizeOf, fishOf, topOf, oddsOf, BAITS, BAIT_NAMES, FISH, UNIT } from "<?= asset('js/fishing-tx.js') ?>";
 import { createScene, spriteURL, KINDS } from "<?= asset('js/scene.js') ?>";
-import { play, unlock, state, ambience } from "<?= asset('js/sfx.js') ?>";
+import { play, unlock, state, ambience, stopThrash } from "<?= asset('js/sfx.js') ?>";
 
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(`fishing.${k}`) ?? 'null') ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(`fishing.${k}`, JSON.stringify(v)); } catch {} } };
 const plain = (o) => JSON.parse(JSON.stringify(o)); // Alpine proxies cannot cross Nautilus' postMessage
@@ -216,7 +216,7 @@ Alpine.data('pond', () => ({
         // the browser asks before leaving while a salt has not reached the server yet
         addEventListener('beforeunload', (e) => { if (this.unsent()) e.preventDefault(); });
     },
-    img,
+    img, stopThrash,
     fmt(x) { return Number(x).toLocaleString('en', { maximumFractionDigits: 4 }); },
     erg(n) { return n == null ? '…' : (Number(n) / 1e9).toLocaleString('en', { maximumFractionDigits: 9 }); },
     ergShort(n) { return n == null ? '…' : (Math.floor(Number(n) / 1e7) / 100).toLocaleString('en', { maximumFractionDigits: 2 }); },
@@ -225,7 +225,7 @@ Alpine.data('pond', () => ({
     },
     baitName(b) { return `${BAIT_NAMES[b] ?? 'Bait'} ${this.fmt(b / 1e9)} ERG`; },
     tx(id) { return this.s.network === 'testnet' ? `https://testnet.ergoplatform.com/en/transactions/${id}` : `https://ergexplorer.com/transactions/${id}`; },
-    toggleMute() { this.muted = !this.muted; store.set('muted', this.muted); if (!this.muted) unlock(); },
+    toggleMute() { this.muted = !this.muted; store.set('muted', this.muted); if (this.muted) stopThrash(); else unlock(); },
     sound(n) { if (!this.muted) play(n).catch(() => {}); },
     salts() { return store.get('salts', {}); },
     // computed here when this browser has the salt (the server's word only for lines whose salt is elsewhere)

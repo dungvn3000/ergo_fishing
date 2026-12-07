@@ -5,7 +5,7 @@ const ac = () => (ctx ??= new AudioContext());
 // recorded sounds (Pixabay, free licence: see public/audio/README.md), decoded once on the first click so they play on time
 const files = {};
 const file = (name) => (files[name] ??= fetch(new URL(`../audio/${name}.mp3`, import.meta.url)).then((r) => r.arrayBuffer()).then((b) => ac().decodeAudioData(b)));
-const preload = () => ['lake', 'reel', 'pull', 'whoosh'].forEach((n) => file(n).catch(() => delete files[n]));
+const preload = () => ['lake', 'reel', 'pull', 'whoosh', 'thrash'].forEach((n) => file(n).catch(() => delete files[n]));
 export const unlock = () => { preload(); return ac().resume(); };
 export const state = () => ctx?.state ?? 'none';
 // any click/key on the page unlocks audio, so a result that arrives later (e.g. after a reload while waiting) can play
@@ -90,6 +90,17 @@ function click(at, freq, dur, gain) {
     src.start(t);
 }
 
+// the fish thrashing on the line: loops from the catch until the catch dialog closes (claim or close)
+let thrashing = null;
+export function stopThrash() {
+    if (!thrashing) return;
+    const { src, g } = thrashing, t = ac().currentTime;
+    g.gain.setValueAtTime(g.gain.value, t);
+    g.gain.linearRampToValueAtTime(0, t + 0.3);
+    src.stop(t + 0.3);
+    thrashing = null;
+}
+
 export const sfx = {
     // the line goes out: the rod whooshes, then the bobber plops in (the scene lands it at ~1.15 s)
     async cast() {
@@ -99,10 +110,16 @@ export const sfx = {
     },
     // the bobber twitches, a bite is coming: the reel ticks out a little line
     async nibble() { sample(await file('reel')); },
-    // a fish: the reel pulls it in, then the jingle
+    // a fish: the reel pulls it in, it breaks the surface and thrashes (the reel stops, the thrash loops), then the jingle
     async win() {
-        sample(await file('pull'));
-        [523, 659, 784, 1047].forEach((f, i) => tone(f, 1.9 + i * 0.1, 0.35, { type: 'triangle', gain: 0.15 }));
+        const [pull, thrash] = await Promise.all([file('pull'), file('thrash')]);
+        const { src, g } = sample(pull), t = ac().currentTime;
+        g.gain.setValueAtTime(1, t + 0.9);
+        g.gain.linearRampToValueAtTime(0, t + 1.05);
+        src.stop(t + 1.05);
+        stopThrash();
+        thrashing = sample(thrash, { at: 0.9, loop: true });
+        [523, 659, 784, 1047].forEach((f, i) => tone(f, 2.0 + i * 0.1, 0.35, { type: 'triangle', gain: 0.15 }));
     },
     // prize collected: one gold coin drops, a single long shimmering "keng"
     claim() {
