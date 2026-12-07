@@ -41,6 +41,8 @@ export async function ambience(on) {
 
 /** Play sfx[name] once the context runs; skipped (not queued) if the browser still blocks audio, so it never plays late. */
 export async function play(name) {
+    // no click on the page yet (e.g. a result arriving after a reload): creating the context would only get a Chrome warning
+    if (!ctx && navigator.userActivation && !navigator.userActivation.hasBeenActive) return console.warn('[fishing] audio blocked until you click the page');
     const c = ac();
     if (c.state !== 'running') await Promise.race([c.resume(), new Promise((r) => setTimeout(r, 300))]);
     if (c.state === 'running') await sfx[name]();

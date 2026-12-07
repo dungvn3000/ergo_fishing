@@ -216,8 +216,7 @@ Alpine.data('pond', () => ({
         // the lake plays quietly while a line is out (not muted, not in a background tab), so the player hears it is still fishing
         setInterval(() => {
             const out = !!this.address && this.stage() !== 'rest' && !this.muted && !document.hidden;
-            if (out && state() === 'none') unlock().catch(() => {}); // the browser may allow it (sound used here before); if not, the button asks
-            this.soundBlocked = out && state() !== 'running';
+            this.soundBlocked = out && state() !== 'running'; // audio starts only from a click (Chrome warns if the page tries before)
             ambience(out);
         }, 1000);
         // the browser asks before leaving while a salt has not reached the server yet
