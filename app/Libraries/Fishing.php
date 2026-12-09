@@ -93,7 +93,9 @@ final class Fishing
         static $memo;
         if ($memo) return $memo;
         $src = fn ($n) => (string) file_get_contents(ROOTPATH . "contracts/$n.es");
-        $key = 'fishing_contracts_' . md5($src('bait') . $src('cast') . $src('revealed') . self::housePk() . self::network());
+        // the compile constants are in the key too: changing one (e.g. UNIT) without touching the .es files must recompile
+        $key = 'fishing_contracts_' . md5($src('bait') . $src('cast') . $src('revealed') . self::housePk() . self::network()
+            . implode(',', [self::UNIT, self::MAX_WAIT, self::REVEAL_WINDOW, self::CLAIM_WINDOW, self::CLAIM_FEE]));
         return $memo = cache()->remember($key . '_v2', 30 * 86400, function () use ($src) {
             $w = self::wallet();
             $hash = fn ($c) => 'bytes:' . Wallet::blake2b256(hex2bin($c['ergoTree']));
