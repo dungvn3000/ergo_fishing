@@ -37,10 +37,6 @@
     <!-- the scene, with the HUD on top -->
     <section class="stage" aria-label="The pond">
         <canvas x-ref="scene" class="scene" role="img" aria-label="A fishing scene at sunset: the angler sits on a wooden pier, fish swim in the pond"></canvas>
-        <div class="hud hud-l">
-            <div class="hud-k">OPEN 24/7</div>
-            <div class="hud-v">BLOCK <span x-text="s.height ?? '…'"></span></div>
-        </div>
         <!-- opens the rod dialog; while a line is out it just says so -->
         <button type="button" class="px-btn px-btn-go stage-cta" :class="address && stage() !== 'rest' && 'stage-cta-top'" @click="$refs.rod.showModal()" :disabled="!!address && stage() !== 'rest'"
             ><span class="bob" x-show="address && stage() !== 'rest'" aria-hidden="true"></span><span x-text="!address ? 'CONNECT WALLET' : stage() === 'rest' ? 'CAST A LINE' : 'FISHING…' + waitText()"></span></button>
