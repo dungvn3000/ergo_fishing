@@ -40,7 +40,6 @@
         <div class="hud hud-l">
             <div class="hud-k">OPEN 24/7</div>
             <div class="hud-v">BLOCK <span x-text="s.height ?? '…'"></span></div>
-            <div class="hud-s" style="max-width: 20rem" x-text="hudText()" aria-live="polite">result ~5–7 min after casting</div>
         </div>
         <!-- opens the rod dialog; while a line is out it just says so -->
         <button type="button" class="px-btn px-btn-go stage-cta" :class="address && stage() !== 'rest' && 'stage-cta-top'" @click="$refs.rod.showModal()" :disabled="!!address && stage() !== 'rest'"
@@ -254,11 +253,6 @@ Alpine.data('pond', () => ({
         return l.castConfirmed ? 'a fish is nibbling, revealing soon (4/4)' : 'matched, waiting for the line to reach a block (3/4)';
     },
     waitingText(w) { return w.confirmed ? 'bait in a block, waiting for the house to match (2/4)' : 'bait waiting for a block (1/4)'; },
-    // the HUD line under the block: the newest bait or open line's step, as in the basket; nothing out = how long a cast takes
-    hudText() {
-        const w = (this.mine.waiting ?? [])[0], l = (this.mine.lines ?? []).find((l) => !l.ending);
-        return w ? this.waitingText(w) : l ? this.status(l) : 'result ~5–7 min after casting';
-    },
     // a win the server has not paid yet: the player can claim it with the salt kept in this browser, no server needed
     canClaim(l) {
         const claimEnd = l.castEnd + (this.s.rules?.revealWindow ?? 30) + (this.s.rules?.claimWindow ?? 720);
