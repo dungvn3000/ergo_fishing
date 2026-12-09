@@ -36,34 +36,35 @@ The page tracks the line for the player:
 ### Fish table
 
 4 kinds of fish, each with a **fixed prize**, the same whichever bait catches it. A small bait cannot catch big fish, a big bait
-still hooks small fish: the 0.1 bait can only catch Perch, each bait tier unlocks one more kind of fish. A big bait that hooks a small fish may receive less than
-the bait cost (Magic Bait hooking a Perch: 0.15 ERG).
+still hooks small fish: the 0.01 bait can only catch Perch, each bait tier unlocks one more kind of fish. A big bait that hooks a small fish may receive less than
+the bait cost (Magic Bait hooking a Perch: 0.015 ERG).
 
-| Fish | Prize | Earthworm 0.1 | Silver Shrimp 0.2 | Cricket 0.3 | Magic Bait 0.5 |
+| Fish | Prize | Earthworm 0.01 | Silver Shrimp 0.02 | Cricket 0.03 | Magic Bait 0.05 |
 |---|---|---|---|---|---|
-| Perch | 0.15 ERG | 64.33% | 9.91% | 9.68% | 15.94% |
-| Carp | 0.34 ERG | — | 52.39% | 9.68% | 15.94% |
-| Salmon | 0.6 ERG | — | — | 40.35% | 15.94% |
-| Dragon Fish | 5 ERG | — | — | — | 6.18% |
+| Perch | 0.015 ERG | 64.33% | 9.91% | 9.68% | 15.94% |
+| Carp | 0.034 ERG | — | 52.39% | 9.68% | 15.94% |
+| Salmon | 0.06 ERG | — | — | 40.35% | 15.94% |
+| Dragon Fish | 0.5 ERG | — | — | — | 6.18% |
 | Miss (old boot) | 0 | 35.67% | 37.70% | 40.30% | 46.00% |
-| **Line (biggest fish)** | | 0.15 ERG | 0.34 ERG | 0.6 ERG | 5 ERG |
+| **Line (biggest fish)** | | 0.015 ERG | 0.034 ERG | 0.06 ERG | 0.5 ERG |
 
 The result is drawn in 0..65535 (the first 2 bytes of `blake2b256(secret ++ salt)`) and compared with the bait's cumulative thresholds, in the
 order Dragon Fish, Salmon, Carp, Perch (a range width of 0 = that bait cannot catch this kind of fish):
 
 | Bait | Dragon Fish | Salmon | Carp | Perch |
 |---|---|---|---|---|
-| 0.1 | 0 | 0 | 0 | 42160 |
-| 0.2 | 0 | 0 | 34337 | 40829 |
-| 0.3 | 0 | 26443 | 32784 | 39125 |
-| 0.5 | 4047 | 14494 | 24941 | 35388 |
+| 0.01 | 0 | 0 | 0 | 42160 |
+| 0.02 | 0 | 0 | 34337 | 40829 |
+| 0.03 | 0 | 26443 | 32784 | 39125 |
+| 0.05 | 4047 | 14494 | 24941 | 35388 |
 
 How they were chosen: keep each bait's overall hit rate (64.3 / 62.3 / 59.7 / 54.0%), the fish smaller than the biggest share equally,
 and the biggest fish takes the remainder so that RTP = **96.50% for every bait** (deviation < 0.004%), i.e. the house earns 3.5% of total bait
-in the long run. The biggest fish of each bait is also the one that bait hooks most often (except Magic Bait, where the Dragon Fish at 5 ERG is 6.18%). The table is a constant in the contract
+in the long run. The biggest fish of each bait is also the one that bait hooks most often (except Magic Bait, where the Dragon Fish at 0.5 ERG is 6.18%). The table is a constant in the contract
 (`contracts/revealed.es`), readable by anyone on-chain.
 
-The claim fee (0.0011 ERG) is deducted from what the player receives: bait 0.1 hooking a Perch receives 0.15 − 0.0011 = 0.1489 ERG.
+The claim fee (0.0011 ERG) is deducted from what the player receives: bait 0.01 hooking a Perch receives 0.015 − 0.0011 = 0.0139 ERG. The fee does not shrink with the bait: on an Earthworm it is 7% of the prize
+(11% of the bait for the cast fee), see section 7.
 
 ### How the contract picks the fish
 
@@ -96,7 +97,7 @@ and carry that amount from box to box so nobody can change it on the way:
 
 ```
 ERG sent to the Bait box (SELF.value)
-  → Bait:     only 0.1 / 0.2 / 0.3 / 0.5 ERG can be matched; the Cast must hold that bait's biggest prize, R8 = bait
+  → Bait:     only 0.01 / 0.02 / 0.03 / 0.05 ERG can be matched; the Cast must hold that bait's biggest prize, R8 = bait
   → Cast:     the Revealed must copy R8 unchanged
   → Revealed: R8 → tier t → its row of 4 cuts → the roll's range → the fish → its fixed prize
 ```
@@ -115,7 +116,7 @@ ERG sent to the Bait box (SELF.value)
 
 No `if` forbids a small bait from catching a big fish: the big fish just get a range of width 0 in that bait's row (`roll < 0` is never
 true). Each bigger bait opens one more kind of fish and keeps the smaller ones. The prize is fixed per fish, not per bait: a Perch pays
-0.15 ERG whether a worm or Magic Bait caught it; the bait only decides which ranges exist and how wide they are. The Cast box holds exactly
+0.015 ERG whether a worm or Magic Bait caught it; the bait only decides which ranges exist and how wide they are. The Cast box holds exactly
 the biggest prize that bait can catch, so the house locks no more than the line can ever pay.
 
 **3. The table: where does the roll land**
@@ -125,22 +126,22 @@ The contract walks them and the first cut above the roll wins:
 
 ```scala
 val cuts = Coll(0, 0, 0, 42160,  0, 0, 34337, 40829,  0, 26443, 32784, 39125,  4047, 14494, 24941, 35388)
-val p10 = if (roll < cuts(4 * t)) 500L          // Dragon Fish 5 ERG
-     else if (roll < cuts(4 * t + 1)) 60L        // Salmon 0.6
-     else if (roll < cuts(4 * t + 2)) 34L        // Carp 0.34
-     else if (roll < cuts(4 * t + 3)) 15L        // Perch 0.15
+val p10 = if (roll < cuts(4 * t)) 500L          // Dragon Fish 0.5 ERG
+     else if (roll < cuts(4 * t + 1)) 60L        // Salmon 0.06
+     else if (roll < cuts(4 * t + 2)) 34L        // Carp 0.034
+     else if (roll < cuts(4 * t + 3)) 15L        // Perch 0.015
      else 0L                                     // old boot
 val prize = unit * p10 / 10L
 ```
 
-`t` is the bait tier (0..3 for 0.1 / 0.2 / 0.3 / 0.5 ERG, read from R8). Magic Bait (t = 3) splits the wheel like this:
+`t` is the bait tier (0..3 for 0.01 / 0.02 / 0.03 / 0.05 ERG, read from R8). Magic Bait (t = 3) splits the wheel like this:
 
 | roll | Fish | Chance |
 |---|---|---|
-| 0 – 4046 | Dragon Fish 5 ERG | 4047 / 65536 = 6.18% |
-| 4047 – 14493 | Salmon 0.6 | 10447 / 65536 = 15.94% |
-| 14494 – 24940 | Carp 0.34 | 15.94% |
-| 24941 – 35387 | Perch 0.15 | 15.94% |
+| 0 – 4046 | Dragon Fish 0.5 ERG | 4047 / 65536 = 6.18% |
+| 4047 – 14493 | Salmon 0.06 | 10447 / 65536 = 15.94% |
+| 14494 – 24940 | Carp 0.034 | 15.94% |
+| 24941 – 35387 | Perch 0.015 | 15.94% |
 | 35388 – 65535 | old boot | 46.00% |
 
 A cut equal to the one before it is a range of width 0: that fish cannot bite this bait. That is why Earthworm (`0, 0, 0, 42160`)
@@ -149,7 +150,7 @@ only ever hooks a Perch (roll < 42160, 64.33%) or the boot.
 **4. Where the cuts come from**
 
 For each bait: RTP = Σ (width of the fish's range / 65536) × prize / bait = 96.5%. With the overall hit rate kept and the smaller fish
-sharing equally, the biggest fish's range is whatever makes the sum 0.965. Earthworm: 42160 / 65536 × 0.15 / 0.1 = 0.9650.
+sharing equally, the biggest fish's range is whatever makes the sum 0.965. Earthworm: 42160 / 65536 × 0.015 / 0.01 = 0.9650.
 `tests/unit/FishingTest.php` (`testEveryBaitPaysBack965Percent`) recomputes this for every bait, so a typo in the table fails the build.
 
 **5. The contract pays by itself**
@@ -158,7 +159,7 @@ With the prize computed in the script, the Revealed box only lets it go three wa
 `prize − claimFee` (anyone holding the salt, no signature), the house sweeping a line the salt proves lost (`prize == 0`), or the house
 taking a winning line nobody claimed after `claimEnd`. The house cannot keep a catch, and the player cannot claim a boot.
 
-**Worked example, a real mainnet line** (Earthworm 0.1 ERG; the secret is R4 of Revealed box `873d12fa…`, the salt is context var 0 of
+**Worked example, a real mainnet line** (from before 2026-12-09, when the unit was 0.1: Earthworm 0.1 ERG, Perch 0.15; the secret is R4 of Revealed box `873d12fa…`, the salt is context var 0 of
 claim tx `9e83bccf…`, both public once claimed):
 
 ```
@@ -206,7 +207,7 @@ no round: each line has its own secret and castEnd.
 
 ```
  ONE LINE
- player wallet ──(cast, player signs)──► [Bait = bait 0.1 / 0.2 / 0.3 / 0.5]  R4 playerPk, R5 hash(salt)
+ player wallet ──(cast, player signs)──► [Bait = bait 0.01 / 0.02 / 0.03 / 0.05]  R4 playerPk, R5 hash(salt)
                                            │
                 ┌──────────────────────────┴──────────────────────────┐
      (cancel: player signs, any time)              (match: house signs, H ≤ castEnd ≤ H + 3, 
@@ -270,8 +271,8 @@ point at the same output.
 R4 = `playerPk`, R5 = `saltHash`. `bait = SELF.value`.
 
 - **Match** (housePk):
-  - `bait` is exactly 0.1, 0.2, 0.3 or 0.5 ERG;
-  - the output at the same index uses the Cast script, `value ==` the prize of the bait's biggest fish (0.15 / 0.34 / 0.6 / 5 ERG);
+  - `bait` is exactly 0.01, 0.02, 0.03 or 0.05 ERG;
+  - the output at the same index uses the Cast script, `value ==` the prize of the bait's biggest fish (0.015 / 0.034 / 0.06 / 0.5 ERG);
   - R4 is a 32-byte commitment (chosen by the house), R5 `castEnd` with `HEIGHT ≤ castEnd ≤ HEIGHT + maxWait`;
   - R6 = `playerPk`, R7 = `saltHash` copied exactly from the Bait, **R8 = bait**.
 - **Cancel** (playerPk): every other case.
@@ -333,7 +334,7 @@ Result = `hash(secret ++ salt)`:
 | Player | choosing a winning salt | when choosing the salt the secret does not exist yet (it is derived from the bait's box id, after the cast) |
 | Player | reusing a salt to guess a later line from an earlier one | each line has a different secret |
 | Player | knowing the result then cancelling the bait (reorg) | only a Bait that is already in a block is matched; see the reorg risk in section 8 |
-| Player | a bait other than 0.1 / 0.2 / 0.3 / 0.5, or a small bait with a Dragon Fish-sized line | the contract forbids the match; the player can only cancel |
+| Player | a bait other than 0.01 / 0.02 / 0.03 / 0.05, or a small bait with a Dragon Fish-sized line | the contract forbids the match; the player can only cancel |
 | Third party | matching or cancelling someone else's bait | match needs the house signature, cancel needs the player signature |
 | Third party | changing who receives the money | winnings go only to the `playerPk` in the register |
 
@@ -354,7 +355,7 @@ cannot take the bait and does not know which bait wins, so refusing to match gai
 **Not revealing:** the Cast box has only two paths: **reveal** (castEnd < H ≤ revealEnd) and **the player takes the whole box** (H > revealEnd).
 The two ranges do not overlap, so there is no race.
 
-- Past revealEnd: the player takes the whole line, worth the bait's biggest fish, i.e. the best result for the player (0.15 to 5 ERG),
+- Past revealEnd: the player takes the whole line, worth the bait's biggest fish, i.e. the best result for the player (0.015 to 0.5 ERG),
   so revealing late always loses money for the house.
 - Revealing only losing lines: for a winning line the player takes the whole box, which beats the prize. This cheat only costs the house more.
 - Revealing too early or too late: locked by the contract.
@@ -427,51 +428,48 @@ Nautilus signs.
 | `CI_ENVIRONMENT` | `production` enforces HTTPS | production |
 | `HOUSE_MNEMONIC` | house wallet | — |
 | `ERGO_NETWORK` / `ERGO_NODE_URL` | the node must have `extraIndex` enabled (sv1.erg.vn does) | — |
-| `FISHING_MAX_BAIT` | largest bait allowed (0.1 ERG: Perch only) | 0.5 ERG |
+| `FISHING_MAX_BAIT` | largest bait allowed (0.01 ERG: Perch only) | 0.05 ERG |
 | `FISHING_DB` | SQLite path | `writable/fishing.sqlite` |
 
 ---
 
 ## 7. House capital and profit
 
-There is no pond holding capital up front: the house locks only its share (**line − bait**: 0.05 / 0.14 / 0.3 / 4.5 ERG for baits
-0.1 / 0.2 / 0.3 / 0.5) when someone fishes, until the fish is claimed or swept:
+There is no pond holding capital up front: the house locks only its share (**line − bait**: 0.005 / 0.014 / 0.03 / 0.45 ERG for baits
+0.01 / 0.02 / 0.03 / 0.05) when someone fishes, until the fish is claimed or swept:
 - with a salt: ~3–4 blocks after the match (match in a block, castEnd, reveal, claim);
 - without a salt: up to ~25 hours (30 + 720 blocks).
 
 Capital needed ≈ **share × the number of lines in the last ~10 minutes** (+ lines missing a salt) + a reserve for a run of Dragon Fish. The house wallet balance
-is always shown on the page (POND ROOM); when it runs out, baits wait.
+is in `GET /api/state` (`pond.room`); when it runs out, baits wait.
 
-| Traffic | Bait per hour | Estimated locked capital | Expected profit per day |
-|---|---|---|---|
-| 10 lines of bait 0.1 / hour | 1 ERG | < 1 ERG | ~0.8 ERG |
-| 50 lines of bait 0.1 / hour | 5 ERG | ~1 ERG | ~4 ERG |
-| 100 lines of bait 0.5 / hour | 50 ERG | ~75 ERG | ~42 ERG |
-| 500 lines of bait 0.5 / hour | 250 ERG | ~375 ERG | ~210 ERG |
+| Traffic | Bait per hour | Estimated locked capital | Expected profit per day, before fees | House fees per day | Net per day |
+|---|---|---|---|---|---|
+| 10 lines of bait 0.01 / hour | 0.1 ERG | < 0.1 ERG | ~0.08 ERG | ~0.62 ERG (1 line per tx) | ~−0.5 ERG |
+| 50 lines of bait 0.01 / hour | 0.5 ERG | ~0.1 ERG | ~0.4 ERG | ~3 ERG (~1 line per tx) | ~−2.7 ERG |
+| 100 lines of bait 0.05 / hour | 5 ERG | ~7.5 ERG | ~4.2 ERG | ~4.3 ERG (~2 lines per tx) | ~0 |
+| 500 lines of bait 0.05 / hour | 25 ERG | ~37.5 ERG | ~21 ERG | ~8.4 ERG (8–16 lines per tx) | ~+12 ERG |
 
-Expected profit = 3.5% of total bait, before house fees. The standard deviation per line ≈ 0.72 / 0.80 / 0.91 / 2.36 times the bait; with about
+Expected profit = 3.5% of total bait, before house fees. Since the unit is 0.01 ERG the house fees (section Fees) are as big as the edge:
+small baits at low traffic cost the house money, and only busy Magic Bait traffic pays. This is a teaching pond, not a business. The standard deviation per line ≈ 0.72 / 0.80 / 0.91 / 2.36 times the bait; with about
 420 / 520 / 680 / 4,500 lines the expected profit exceeds one standard deviation (4 times that to exceed two). The biggest risk
-is the Dragon Fish on bait 0.5: each one costs the house 4.5 ERG, on average 1 per ~16 lines (6.18%, = 8 ERG of bait, the house's expected profit
-0.28 ERG). 100 lines of Magic Bait swing by ±12 ERG: open Magic Bait only when the treasury is ≥ ~50 ERG.
+is the Dragon Fish on bait 0.05: each one costs the house 0.45 ERG, on average 1 per ~16 lines (6.18%, = 0.8 ERG of bait, the house's expected profit
+0.028 ERG). 100 lines of Magic Bait swing by ±1.2 ERG: open Magic Bait only when the treasury is ≥ ~5 ERG.
 
 Prizes are fixed, so a big bait hooking a small fish can lose: Silver Shrimp and Cricket hooking a Perch (~10%), Magic Bait hooking a Perch or Carp
 (31.9%) receive less than the bait cost. Chance of a profit: 64.3 / 52.4 / 50.0 / 22.1%.
 
-Treasury exhausted: match skips baits the house cannot cover, baits wait (the player can cancel), the page shows POND ROOM near 0.
+Treasury exhausted: match skips baits the house cannot cover, baits wait (the player can cancel); casting a bait the house cannot cover says so on the page.
 
 ### Fees
 
-> **Unit is now 0.01 ERG** (was 0.1, so anyone can play): baits 0.01 / 0.02 / 0.03 / 0.05, fish 0.015 / 0.034 / 0.06 / 0.5 ERG. Odds and the
-> 96.5% RTP are unchanged; the ERG figures elsewhere in this document are the old 0.1 unit, divide them by 10. The fees are not divided:
-> after the 0.0011 cast and claim fees the player gets back ~80.6 / 88.2 / 91.0 / 93.3%, and the house loses ~0.0002–0.002 ERG on every
-> Earthworm line (3.5% of 0.01 = 0.00035 is below its share of match, reveal and sweep fees). This is a teaching pond, not a business.
-
 Each line goes through 4 txs: cast bait, match, reveal, claim/sweep.
-- Player: cast fee 0.0011 ERG (plus the cancel or take-all fee if any); the claim fee is deducted from the winnings.
+- Player: cast fee 0.0011 ERG (plus the cancel or take-all fee if any); the claim fee is deducted from the winnings. With both fees the player gets
+  back ~80.6 / 88.2 / 91.0 / 93.3% of what they put in (bait + cast fee), against 96.5% before fees: the smaller the bait, the heavier the fees.
 - House: match fee (split across up to 50 lines), reveal fee (split across up to 100 lines), sweep fee for a losing line 0.0011 ERG per line
-  (36–46% of lines). With no traffic (1 line per match / reveal tx): ~0.0026 ERG per line, net profit drops to +0.0009 / +0.0044 /
-  +0.0079 / +0.0148 ERG per line (Earthworm nearly breaks even). Batching 10 lines per tx: fee ~0.0006, net profit +0.0029 / +0.0064 /
-  +0.0098 / +0.0168.
+  (36–46% of lines). The edge is 3.5% of the bait: +0.00035 / +0.0007 / +0.00105 / +0.00175 ERG per line. With no traffic (1 line per match /
+  reveal tx): fees ~0.0026 ERG per line, net −0.0023 / −0.0019 / −0.0016 / −0.0009 ERG per line: every line costs the house. Batching 10 lines
+  per tx: fees ~0.0006, net −0.0003 / +0.0001 / +0.0005 / +0.0012. (With the old 0.1 unit every bait was profitable: +0.0009 to +0.0168.)
 
 ---
 
@@ -503,11 +501,11 @@ The fake node in `vendor/dungvn3000/ergo_php` rejects valid signatures; e2e uses
 ## 10. Launch (mainnet, no testnet)
 
 1. `git init`, deploy like ErgoDrop; production `.env` with the real house wallet; cron `fishing:run` every minute.
-2. Start small: `FISHING_MAX_BAIT = 0.1 ERG` (Perch only), fund ~100 ERG into the treasury (index 0).
-3. After a few days without errors, gradually open baits 0.2 / 0.3 / 0.5 and add treasury according to traffic (section 7). Bait 0.5 needs a treasury
-   that can survive several Dragon Fish in a row (4.5 ERG each).
+2. Start small: `FISHING_MAX_BAIT = 0.01 ERG` (Perch only), fund ~10 ERG into the treasury (index 0).
+3. After a few days without errors, gradually open baits 0.02 / 0.03 / 0.05 and add treasury according to traffic (section 7). Bait 0.05 needs a treasury
+   that can survive several Dragon Fish in a row (0.45 ERG each).
 
-Tried on mainnet (house wallet ~6 ERG, real Nautilus): cast 4 baits 0.1 / 0.1 / 0.2 / 0.3, match, reveal, server claim,
+Tried on mainnet with the old 0.1 unit (house wallet ~6 ERG, real Nautilus): cast 4 baits 0.1 / 0.1 / 0.2 / 0.3, match, reveal, server claim,
 claim myself (with the house share), cancel a bait. The trial exposed 4 bugs the fake node could not catch, now fixed: `{}` and `{"0": …}` were sent as
 JSON arrays, the match step spent every box so the reveal step ran out of fee (reveal now runs before match), `claimTx` put the house share after the fee box.
 Not yet tried on mainnet: losing line (house sweep with the salt), Magic Bait, take all, the new fixed prize table.

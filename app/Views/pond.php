@@ -42,11 +42,6 @@
             <div class="hud-v">BLOCK <span x-text="s.height ?? '…'"></span></div>
             <div class="hud-s">result ~5–7 min after casting</div>
         </div>
-        <div class="hud hud-r">
-            <div class="hud-k">POND ROOM</div>
-            <div class="hud-v"><span x-text="ergShort(s.pond?.room)"></span> ERG</div>
-            <div class="hud-s"><span x-text="s.pond?.lines ?? 0"></span> lines fishing</div>
-        </div>
         <!-- opens the rod dialog; while a line is out it just says so -->
         <button type="button" class="px-btn px-btn-go stage-cta" :class="address && stage() !== 'rest' && 'stage-cta-top'" @click="$refs.rod.showModal()" :disabled="!!address && stage() !== 'rest'"
             ><span class="bob" x-show="address && stage() !== 'rest'" aria-hidden="true"></span><span x-text="!address ? 'CONNECT WALLET' : stage() === 'rest' ? 'CAST A LINE' : 'FISHING…' + waitText()"></span></button>
@@ -225,7 +220,6 @@ Alpine.data('pond', () => ({
     img, stopThrash, unlock,
     fmt(x) { return Number(x).toLocaleString('en', { maximumFractionDigits: 4 }); },
     erg(n) { return n == null ? '…' : (Number(n) / 1e9).toLocaleString('en', { maximumFractionDigits: 9 }); },
-    ergShort(n) { return n == null ? '…' : (Math.floor(Number(n) / 1e7) / 100).toLocaleString('en', { maximumFractionDigits: 2 }); },
     baitList() {
         return Object.entries(BAITS).map(([b, n]) => ({ bait: Number(b), title: BAIT_NAMES[b], sprite: BAIT_SPRITES[n - 1], top: topOf(Number(b)), open: (this.s.rules?.baits ?? []).includes(Number(b)) }));
     },
