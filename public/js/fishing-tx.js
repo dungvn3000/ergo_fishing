@@ -4,9 +4,9 @@ import { SColl, SByte, SSigmaProp, SGroupElement, parse } from "@fleet-sdk/seria
 import { blake2b256, hex } from "@fleet-sdk/crypto";
 
 export const FEE = RECOMMENDED_MIN_FEE_VALUE;
-export const UNIT = 100_000_000; // 0.1 ERG: baits are 1, 2, 3 or 5 units
+export const UNIT = 10_000_000; // 0.01 ERG: baits are 1, 2, 3 or 5 units
 /** The four fish, smallest first, each with a fixed prize (nanoERG) whatever the bait. A bait bites only fish up to its size. */
-export const FISH = [{ kind: "ro", prize: 150_000_000 }, { kind: "chep", prize: 340_000_000 }, { kind: "hoi", prize: 600_000_000 }, { kind: "rong", prize: 5_000_000_000 }];
+export const FISH = [{ kind: "ro", prize: 15_000_000 }, { kind: "chep", prize: 34_000_000 }, { kind: "hoi", prize: 60_000_000 }, { kind: "rong", prize: 500_000_000 }];
 // Same table as contracts/revealed.es: per bait (units), cumulative cuts out of 65536 for rong, hoi, chep, ro
 const CUTS = { 1: [0, 0, 0, 42160], 2: [0, 0, 34337, 40829], 3: [0, 26443, 32784, 39125], 5: [4047, 14494, 24941, 35388] };
 /** Bait names (nanoERG -> name), smallest first: the contract only knows the amounts. */

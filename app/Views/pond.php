@@ -107,7 +107,7 @@
                             </template>
                         </div>
                     </fieldset>
-                    <p class="text-base">A big bait still hooks small fish; a small bait cannot catch big ones. Only the Magic Bait (0.5 ERG) can hook the <b class="text-[#ffec27]">Dragon Fish, 5 ERG</b>.</p>
+                    <p class="text-base">A big bait still hooks small fish; a small bait cannot catch big ones. Only the Magic Bait (0.05 ERG) can hook the <b class="text-[#ffec27]">Dragon Fish, 0.5 ERG</b>.</p>
                     <button class="px-btn px-btn-go w-full" :disabled="busy || !s.pond || !bait || stage() !== 'rest'" x-text="stage() === 'rest' ? 'CAST' : 'FISHING… WAIT FOR THE RESULT'"></button>
                     <p class="text-sm opacity-70">Each cast's salt is kept in this browser and only sent to the server once the line is in a block. Do not clear the browser's data while a fish is unclaimed.</p>
                 </form>

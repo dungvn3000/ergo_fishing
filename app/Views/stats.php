@@ -13,7 +13,7 @@
 use App\Libraries\Fishing as F;
 
 $erg = static fn (int $n) => rtrim(rtrim(number_format($n / 1e9, 4, '.', ''), '0'), '.');
-$fish = [5_000_000_000 => ['rong', 'Dragon Fish'], 600_000_000 => ['hoi', 'Salmon'], 340_000_000 => ['chep', 'Carp'], 150_000_000 => ['ro', 'Perch'], 0 => ['ung', 'Old boot']];
+$fish = array_combine(F::PRIZES, [['rong', 'Dragon Fish'], ['hoi', 'Salmon'], ['chep', 'Carp'], ['ro', 'Perch']]) + [0 => ['ung', 'Old boot']];
 $caught = array_sum($kinds);
 $name = static fn ($prize) => $prize === null ? '?' : ($fish[(int) $prize][1] ?? $erg((int) $prize) . ' ERG');
 $catch = static fn (array $r) => match ($r['ending']) {

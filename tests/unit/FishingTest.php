@@ -30,7 +30,7 @@ final class FishingTest extends CIUnitTestCase
     /** Each bait's Cast box holds the prize of its biggest fish, and only fish up to that one can bite. */
     public function testTopIsTheBiggestFishTheBaitBites(): void
     {
-        $this->assertSame([150_000_000, 340_000_000, 600_000_000, 5_000_000_000], array_map(F::top(...), F::BAITS));
+        $this->assertSame([15_000_000, 34_000_000, 60_000_000, 500_000_000], array_map(F::top(...), F::BAITS));
         foreach (F::BAITS as $bait) {
             $cuts = F::TIERS[intdiv($bait, F::UNIT)][1];
             $biggest = array_key_first(array_filter($cuts)); // rong, hoi, chep, ro: the first fish with any odds
@@ -55,10 +55,10 @@ final class FishingTest extends CIUnitTestCase
 
     public function testBaitsStopAtFishingMaxBait(): void
     {
-        $this->env('FISHING_MAX_BAIT', '300000000');
-        $this->assertSame([100_000_000, 200_000_000, 300_000_000], F::baits());
-        $this->env('FISHING_MAX_BAIT', '100000000');
-        $this->assertSame([100_000_000], F::baits());
+        $this->env('FISHING_MAX_BAIT', '30000000');
+        $this->assertSame([10_000_000, 20_000_000, 30_000_000], F::baits());
+        $this->env('FISHING_MAX_BAIT', '10000000');
+        $this->assertSame([10_000_000], F::baits());
         $this->env('FISHING_MAX_BAIT', null);
         $this->assertSame(F::BAITS, F::baits(), 'unset = every bait');
     }

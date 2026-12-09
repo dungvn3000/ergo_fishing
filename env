@@ -75,7 +75,7 @@
 # HOUSE_MNEMONIC = "word1 word2 ..."   # index 0 = treasury (fund it), index 1 = game account (housePk of the contracts)
 # ERGO_NETWORK = mainnet
 # ERGO_NODE_URL = https://node1.example,https://node2.example   # needs the extra index (extraIndex = true)
-# FISHING_MAX_BAIT = 500000000    # largest bait the house matches: 0.1 / 0.2 / 0.3 / 0.5 ERG (start with 100000000)
+# FISHING_MAX_BAIT = 50000000     # largest bait the house matches: 0.01 / 0.02 / 0.03 / 0.05 ERG (start with 10000000)
 # FISHING_DB = /path/fishing.sqlite   # default writable/fishing.sqlite (player salts; line secrets come from HOUSE_MNEMONIC)
 # operator mail from fishing:run: lines near their reveal deadline still unrevealed, or 5 failed runs in a row (every 30 min while it lasts)
 # NOTIFY_EMAIL = you@example.com

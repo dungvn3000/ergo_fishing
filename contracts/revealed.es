@@ -21,7 +21,7 @@
   // Per tier, cumulative cuts out of 65536 for rong, hoi, chep, ro; 0-wide = that fish does not bite this bait. A bigger
   // bait keeps the smaller fish. RTP 96.5% for every bait (see DESIGN.md).
   val cuts = Coll(0, 0, 0, 42160, 0, 0, 34337, 40829, 0, 26443, 32784, 39125, 4047, 14494, 24941, 35388)
-  // Each fish has a fixed prize, whatever the bait, in tenths of a unit: rong 5, hoi 0.6, chep 0.34, ro 0.15 ERG
+  // Each fish has a fixed prize, whatever the bait, in tenths of a unit: rong 0.5, hoi 0.06, chep 0.034, ro 0.015 ERG
   val p10 = if (roll < cuts(4 * t)) 500L else if (roll < cuts(4 * t + 1)) 60L else if (roll < cuts(4 * t + 2)) 34L
     else if (roll < cuts(4 * t + 3)) 15L else 0L
   val prize = unit * p10 / 10L

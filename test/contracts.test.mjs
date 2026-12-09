@@ -11,7 +11,7 @@ import { claimTx } from "../public/js/fishing-tx.js";
 
 const ERG = 1_000_000_000n;
 const UNIT = PARAMS.unit;
-const RO = () => (UNIT * 15n) / 10n; // a perch: 0.15 ERG on any bait
+const RO = () => (UNIT * 15n) / 10n; // a perch: 0.015 ERG on any bait
 const START = 1_000_000;
 const chain = new MockChain({ height: START });
 const house = chain.newParty("house").addBalance({ nanoergs: 10_000n * ERG });

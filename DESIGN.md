@@ -15,7 +15,7 @@ Status: live on mainnet at https://ergofishing.com since 2026-12-06.
 ## 1. Rules
 
 1. Open the page: you see the pond scene, the current block, how much ERG the house can still add to lines, and the number of lines being fished.
-2. Connect Nautilus, pick a bait: **Earthworm 0.1, Silver Shrimp 0.2, Cricket 0.3 or Magic Bait 0.5 ERG** (the names exist only on the page; the contract knows only the ERG amount).
+2. Connect Nautilus, pick a bait: **Earthworm 0.01, Silver Shrimp 0.02, Cricket 0.03 or Magic Bait 0.05 ERG** (the names exist only on the page; the contract knows only the ERG amount).
 3. Press **CAST**: Nautilus signs a tx sending the bait to the player's own **Bait box**. No contention for a box with anyone.
    **One line at a time:** while a bait is waiting or a line has no result yet, the button is locked ("FISHING… WAIT FOR THE RESULT").
 4. Within 1–2 blocks, the house **matches** the bait: the bait + the house's share are locked together in one **Cast box** (the line)
@@ -253,7 +253,7 @@ for the player sits in the Bait box. Dropping the Pond box and switching to a pe
 | Constant | Value | Used in |
 |---|---|---|
 | `housePk` | key of the game address (index 1) | Bait, Revealed |
-| `unit` | 0.1 ERG | Bait, Revealed |
+| `unit` | 0.01 ERG | Bait, Revealed |
 | `maxWait` | 3 blocks (the contract forces the result out fast; the server uses 0) | Bait |
 | `revealWindow` | 30 blocks | Cast, Revealed |
 | `claimWindow` | 720 blocks (~24 hours) | Revealed |
@@ -460,6 +460,11 @@ Prizes are fixed, so a big bait hooking a small fish can lose: Silver Shrimp and
 Treasury exhausted: match skips baits the house cannot cover, baits wait (the player can cancel), the page shows POND ROOM near 0.
 
 ### Fees
+
+> **Unit is now 0.01 ERG** (was 0.1, so anyone can play): baits 0.01 / 0.02 / 0.03 / 0.05, fish 0.015 / 0.034 / 0.06 / 0.5 ERG. Odds and the
+> 96.5% RTP are unchanged; the ERG figures elsewhere in this document are the old 0.1 unit, divide them by 10. The fees are not divided:
+> after the 0.0011 cast and claim fees the player gets back ~80.6 / 88.2 / 91.0 / 93.3%, and the house loses ~0.0002–0.002 ERG on every
+> Earthworm line (3.5% of 0.01 = 0.00035 is below its share of match, reveal and sweep fees). This is a teaching pond, not a business.
 
 Each line goes through 4 txs: cast bait, match, reveal, claim/sweep.
 - Player: cast fee 0.0011 ERG (plus the cancel or take-all fee if any); the claim fee is deducted from the winnings.

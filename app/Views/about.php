@@ -53,9 +53,9 @@
     <section class="win">
         <h2 class="win-title">PLAY IN THE RIGHT SPIRIT</h2>
         <ul class="steps">
-            <li>The game uses real ERG and the result is random: on average a cast returns 96.5% of the bait (94.7–96.2% after network fees),
+            <li>The game uses real ERG and the result is random: on average a cast returns 96.5% of the bait (about 80–93% after network fees: the 0.0011 ERG fee is large next to a 0.01 ERG bait),
                 so playing long means <b>slowly losing</b>. Treat the ERG you cast as tuition, not as a way to earn.</li>
-            <li>Use small amounts: the smallest bait, 0.1 ERG, is enough to watch the whole box flow on an explorer.</li>
+            <li>Use small amounts: the smallest bait, 0.01 ERG, is enough to watch the whole box flow on an explorer.</li>
             <li>To learn without spending anything: read the source, run the tests (Fleet SDK's mock chain) or deploy it yourself on testnet.</li>
             <li>Do not play if you are under age where you live, or if games of chance are banned there.</li>
         </ul>

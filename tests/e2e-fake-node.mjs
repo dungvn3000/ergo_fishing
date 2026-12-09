@@ -54,7 +54,7 @@ const tmp = mkdtempSync(`${tmpdir()}/fishing-e2e-`);
 process.on("exit", () => rmSync(tmp, { recursive: true, force: true }));
 const dbFile = `${tmp}/fishing.sqlite`;
 const appEnv = { ...process.env, CI_ENVIRONMENT: "development", ERGO_CLI: cli, ERGO_NETWORK: "mainnet", ERGO_NODE_URL: node.url,
-  HOUSE_MNEMONIC: house.mnemonic, FISHING_MAX_BAIT: String(ERG / 2), FISHING_DB: dbFile, THROTTLE_API_PER_MIN: "0", FISHING_STATE_CACHE: "0",
+  HOUSE_MNEMONIC: house.mnemonic, FISHING_MAX_BAIT: String(ERG / 20), FISHING_DB: dbFile, THROTTLE_API_PER_MIN: "0", FISHING_STATE_CACHE: "0",
   NOTIFY_EMAIL: "ops@example.test", NOTIFY_OUTBOX: `${tmp}/outbox.txt` };
 const spark = (...args) => new Promise((ok) => execFile("php", ["-d", "variables_order=EGPCS", "spark", ...args], { cwd: app, env: appEnv }, (e, out, err) => ok({ code: e?.code ?? 0, out: out + err })));
 const run = async () => { const r = await spark("fishing:run"); process.stdout.write(r.out.replace(/^/gm, "  | ")); return r; };
@@ -77,9 +77,9 @@ let r;
 const state = await api("state");
 assert.ok(state.pond.room > 490 * ERG, "the whole treasury can pay lines");
 
-// ---- the player baits 0.1 ERG sixteen times (+ one 0.4 ERG, not a bait). Each line has its own secret, derived from
+// ---- the player baits 0.01 ERG sixteen times (+ one 0.04 ERG, not a bait). Each line has its own secret, derived from
 // its bait box id, so salts cannot be picked ahead: the lines are sorted into wins and misses once matched.
-const bait = ERG / 10;
+const bait = ERG / 100;
 const place = async (salt, value = bait) => {
   const unsigned = baitTx({ height: node.height, utxos: await unspent(player), changeAddress: player, baitAddress: state.contracts.bait.address, bait: value, salt });
   const s = await submit(unsigned);
@@ -89,9 +89,9 @@ const place = async (salt, value = bait) => {
 const salts = Array.from({ length: 16 }, () => newSalt());
 for (const s of salts) await place(s);
 const odd = newSalt();
-await place(odd, 4 * bait); // 0.4 ERG is not a bait: never matched
+await place(odd, 4 * bait); // 0.04 ERG is not a bait: never matched
 
-// ---- match: one tx, sixteen Cast boxes of 0.15 ERG (a perch on a 0.1 bait), castEnd = 2 blocks ahead
+// ---- match: one tx, sixteen Cast boxes of 0.015 ERG (a perch on a 0.01 bait), castEnd = 2 blocks ahead
 r = await run();
 assert.equal(r.code, 0, r.out);
 assert.match(r.out, /match: 16 baits/);

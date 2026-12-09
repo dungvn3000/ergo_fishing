@@ -21,7 +21,7 @@ final class Fishing
     public const GAME = 1;
 
     // contract constants (contracts/*.es): changing one changes the contract addresses
-    public const UNIT = 100_000_000;        // 0.1 ERG: baits are 1, 2, 3 or 5 units
+    public const UNIT = 10_000_000;         // 0.01 ERG: baits are 1, 2, 3 or 5 units
     public const BAITS = [1 * self::UNIT, 2 * self::UNIT, 3 * self::UNIT, 5 * self::UNIT];
     // per bait (units): its top prize in tenths of the bait (what its Cast box holds) and cumulative cuts out of 65536
     // for rong, hoi, chep, ro. A bait bites only fish up to its own size.
@@ -31,7 +31,7 @@ final class Fishing
         3 => [20, [0, 26443, 32784, 39125]],
         5 => [100, [4047, 14494, 24941, 35388]],
     ];
-    public const PRIZES = [5_000_000_000, 600_000_000, 340_000_000, 150_000_000]; // fixed, per fish: rong, hoi, chep, ro
+    public const PRIZES = [500_000_000, 60_000_000, 34_000_000, 15_000_000]; // fixed, per fish: rong, hoi, chep, ro
     public const BAIT_NAMES = [1 => 'Earthworm', 2 => 'Silver Shrimp', 3 => 'Cricket', 5 => 'Magic Bait']; // per unit, same as fishing-tx.js
     public const MAX_WAIT = 3;             // castEnd at most this many blocks ahead when matching: results come fast, by contract
     public const REVEAL_WINDOW = 30;       // blocks after castEnd to reveal

@@ -1,11 +1,11 @@
 // Bait box: the player's bait, waiting for the house to match it.
 // R4 = playerPk (SigmaProp), R5 = saltHash (blake2b256(salt), 32 bytes). bait = SELF.value: 1, 2, 3 or 5 units
-// (0.1 / 0.2 / 0.3 / 0.5 ERG); a bigger bait opens a bigger fish. Constants: housePk, unit, maxWait, castHash.
+// (0.01 / 0.02 / 0.03 / 0.05 ERG); a bigger bait opens a bigger fish. Constants: housePk, unit, maxWait, castHash.
 {
   val playerPk = SELF.R4[SigmaProp].get
   val bait = SELF.value
   val i = INPUTS.indexOf(SELF, 0)
-  // the line's top prize, in tenths of the bait: its biggest fish (ro 0.15, chep 0.34, hoi 0.6, rong 5 ERG)
+  // the line's top prize, in tenths of the bait: its biggest fish (ro 0.015, chep 0.034, hoi 0.06, rong 0.5 ERG)
   val top10 = if (bait == unit) 15L else if (bait == 2L * unit) 17L else if (bait == 3L * unit) 20L else if (bait == 5L * unit) 100L else 0L
 
   // Match: the output at this input's index is a Cast holding the bait's top prize, for this player, salt and bait.

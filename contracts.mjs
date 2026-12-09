@@ -5,7 +5,7 @@ import { SColl, SByte, SInt, SLong, SSigmaProp, SGroupElement } from "@fleet-sdk
 import { blake2b256, hex } from "@fleet-sdk/crypto";
 
 export const PARAMS = {
-  unit: 100_000_000n, // 0.1 ERG: baits are 1, 2, 3 or 5 units
+  unit: 10_000_000n, // 0.01 ERG: baits are 1, 2, 3 or 5 units
   maxWait: 3, // blocks: castEnd at most this far ahead when matching (the house cannot hold a line back)
   revealWindow: 30, // blocks after castEnd for the house to reveal
   claimWindow: 720, // blocks (~24h) after the reveal window to claim
@@ -32,7 +32,7 @@ export const TIERS = {
   3: { top10: 20n, cuts: [0, 26443, 32784, 39125] },
   5: { top10: 100n, cuts: [4047, 14494, 24941, 35388] },
 };
-// fixed prize of each fish (rong, hoi, chep, ro) in tenths of a unit: 5, 0.6, 0.34, 0.15 ERG, whatever the bait
+// fixed prize of each fish (rong, hoi, chep, ro) in tenths of a unit: 0.5, 0.06, 0.034, 0.015 ERG, whatever the bait
 export const P10 = [500n, 60n, 34n, 15n];
 
 /** What the Cast box of a bait holds: its biggest fish. */

@@ -32,23 +32,23 @@ $erg = static fn (int $n) => rtrim(rtrim(number_format($n / 1e9, 4, '.', ''), '0
 
     <section class="win">
         <h2 class="win-title">FISH TABLE</h2>
-        <p>There are 4 baits: <b>Earthworm</b> 0.1, <b>Silver Shrimp</b> 0.2, <b>Cricket</b> 0.3 and <b>Magic Bait</b> 0.5 ERG, and 4 fish.
+        <p>There are 4 baits: <b>Earthworm</b> 0.01, <b>Silver Shrimp</b> 0.02, <b>Cricket</b> 0.03 and <b>Magic Bait</b> 0.05 ERG, and 4 fish.
             Every fish has a <b>fixed prize</b>, whatever the bait: the bigger the fish, the bigger the prize.
             A small bait cannot catch a big fish; a big bait still hooks small ones (and may then pay less than the bait).</p>
         <table class="w-full mt-2">
             <thead><tr><th></th><th class="text-left">Fish</th><th class="text-right">Prize</th><th class="text-right">Earthworm</th><th class="text-right">Silver Shrimp</th><th class="text-right">Cricket</th><th class="text-right">Magic Bait</th></tr></thead>
             <tbody>
-                <tr><td class="w-12"><img data-sprite="ro" alt="" class="pixel max-w-none"></td><td>Perch</td><td class="text-right">0.15 ERG</td><td class="text-right">64.3%</td><td class="text-right">9.9%</td><td class="text-right">9.7%</td><td class="text-right">15.9%</td></tr>
-                <tr><td class="w-12"><img data-sprite="chep" alt="" class="pixel max-w-none"></td><td>Carp</td><td class="text-right">0.34 ERG</td><td class="text-right">—</td><td class="text-right">52.4%</td><td class="text-right">9.7%</td><td class="text-right">15.9%</td></tr>
-                <tr><td class="w-12"><img data-sprite="hoi" alt="" class="pixel max-w-none"></td><td>Salmon</td><td class="text-right">0.6 ERG</td><td class="text-right">—</td><td class="text-right">—</td><td class="text-right">40.3%</td><td class="text-right">15.9%</td></tr>
-                <tr><td class="w-12"><img data-sprite="rong" alt="" class="pixel max-w-none"></td><td>Dragon Fish</td><td class="text-right">5 ERG</td><td class="text-right">—</td><td class="text-right">—</td><td class="text-right">—</td><td class="text-right">6.2%</td></tr>
+                <tr><td class="w-12"><img data-sprite="ro" alt="" class="pixel max-w-none"></td><td>Perch</td><td class="text-right">0.015 ERG</td><td class="text-right">64.3%</td><td class="text-right">9.9%</td><td class="text-right">9.7%</td><td class="text-right">15.9%</td></tr>
+                <tr><td class="w-12"><img data-sprite="chep" alt="" class="pixel max-w-none"></td><td>Carp</td><td class="text-right">0.034 ERG</td><td class="text-right">—</td><td class="text-right">52.4%</td><td class="text-right">9.7%</td><td class="text-right">15.9%</td></tr>
+                <tr><td class="w-12"><img data-sprite="hoi" alt="" class="pixel max-w-none"></td><td>Salmon</td><td class="text-right">0.06 ERG</td><td class="text-right">—</td><td class="text-right">—</td><td class="text-right">40.3%</td><td class="text-right">15.9%</td></tr>
+                <tr><td class="w-12"><img data-sprite="rong" alt="" class="pixel max-w-none"></td><td>Dragon Fish</td><td class="text-right">0.5 ERG</td><td class="text-right">—</td><td class="text-right">—</td><td class="text-right">—</td><td class="text-right">6.2%</td></tr>
                 <tr><td class="w-12"><img data-sprite="ung" alt="" class="pixel max-w-none"></td><td>Old boot (miss)</td><td class="text-right">0</td><td class="text-right">35.7%</td><td class="text-right">37.7%</td><td class="text-right">40.3%</td><td class="text-right">46.0%</td></tr>
             </tbody>
         </table>
-        <p class="mt-3">Example: a Magic Bait (0.5 ERG) that hooks the Dragon Fish pays 5 ERG; one that hooks a Perch pays only 0.15 ERG.
+        <p class="mt-3">Example: a Magic Bait (0.05 ERG) that hooks the Dragon Fish pays 0.5 ERG; one that hooks a Perch pays only 0.015 ERG.
             Each bait most often hooks exactly the biggest fish it can catch; on average every bait returns <b>96.5%</b> of the bait (RTP),
             the house keeps 3.5%. Counting the network fees (when you cast and when you claim), what you get back for what you put in is about
-            <b>94.7%</b> for the Earthworm, 95.6% Silver Shrimp, 95.9% Cricket and 96.2% Magic Bait: the smaller the bait, the heavier the fees.
+            <b>80.6%</b> for the Earthworm, 88.2% Silver Shrimp, 91.0% Cricket and 93.3% Magic Bait: the smaller the bait, the heavier the fees.
             This is a game of chance: only cast ERG you are fine to lose.</p>
     </section>
 
@@ -59,7 +59,7 @@ $erg = static fn (int $n) => rtrim(rtrim(number_format($n / 1e9, 4, '.', ''), '0
                 The bait goes into a box <b>of your own</b> (Bait box), locked by your wallet key. Until it is matched you can CANCEL and take it back at any time.
                 One line at a time: the next cast opens once this one has its result.</li>
             <li><b>The house matches it.</b> The house adds the rest, making a line (Cast box) that holds exactly the <b>prize of the biggest fish</b>
-                that bait can catch (Earthworm: 0.15, Silver Shrimp: 0.34, Cricket: 0.6, Magic Bait: 5 ERG). Every line has its <b>own house secret</b>,
+                that bait can catch (Earthworm: 0.015, Silver Shrimp: 0.034, Cricket: 0.06, Magic Bait: 0.5 ERG). Every line has its <b>own house secret</b>,
                 locked as <code>hash(secret)</code> in the line itself. From here neither you nor the house can pull out.</li>
             <li><b>The line is revealed</b> about 2 blocks (~4 minutes) after the match: the house publishes the line's secret on chain.
                 Counted from your cast, the result usually comes in 5–7 minutes. The house has at most 30 blocks (~1 hour) to do it.</li>
